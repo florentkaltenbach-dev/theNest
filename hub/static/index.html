@@ -33,18 +33,24 @@
   .placeholder{color:#9ca3af;font-style:italic;padding:8px 0}
   .err{color:#b91c1c;background:#fee;border:1px solid #fcc;border-radius:6px;padding:10px;margin-bottom:12px}
   .waste-low{color:#15803d}.waste-mid{color:#b45309}.waste-high{color:#b91c1c}
+  .head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+  .locale-toggle{font:inherit;font-size:12px;font-weight:700;cursor:pointer;background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:4px 10px;color:#1a1a2e}
+  .locale-toggle:hover{border-color:#1a1a2e}
 </style>
 <script src="/sidebar.js"></script>
 </head>
 <body>
 <div class="page">
-  <h1>Dashboard</h1>
+  <div class="head">
+    <h1 id="title">Dashboard</h1>
+    <button type="button" id="locale-toggle" class="locale-toggle" title="Language"></button>
+  </div>
   <div class="lead" id="lead">Loading…</div>
 
-  <h2>Fleet</h2>
+  <h2 id="fleet-heading">Fleet</h2>
   <div id="fleet" class="grid"><div class="placeholder">Loading servers…</div></div>
 
-  <h2>Activity (last 24h)</h2>
+  <h2 id="activity-heading">Activity (last 24h)</h2>
   <div id="activity" class="stat-row"><div class="placeholder">Loading…</div></div>
 </div>
 
@@ -127,6 +133,30 @@ async function load() {
 }
 
 load();
+</script>
+
+<script type="module">
+import { t, getLocale, setLocale } from '/i18n/strings.js';
+
+// Render the page's static chrome (title + section headings) through t() so
+// labels follow the persisted locale instead of being hardcoded literals.
+function applyLocale() {
+  document.documentElement.lang = getLocale();
+  document.title = 'Nest — ' + t('dashboard.title');
+  document.getElementById('title').textContent = t('dashboard.title');
+  document.getElementById('fleet-heading').textContent = t('dashboard.fleet');
+  document.getElementById('activity-heading').textContent = t('dashboard.activity');
+  const btn = document.getElementById('locale-toggle');
+  btn.textContent = t('locale.toggle');
+  btn.title = t('locale.label');
+}
+
+document.getElementById('locale-toggle').addEventListener('click', () => {
+  setLocale(getLocale() === 'en' ? 'de' : 'en');
+  applyLocale();
+});
+
+applyLocale();
 </script>
 </body>
 </html>
