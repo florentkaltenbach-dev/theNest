@@ -5,7 +5,7 @@
 // Depends: node:http, ws, server.js, all route modules, HUB.md page table
 
 import { createServer } from 'node:http';
-import { existsSync, readFileSync, appendFileSync, statSync, renameSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, appendFileSync, statSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
@@ -38,6 +38,7 @@ import { createTerminalHandler } from './ws/terminal.js';
 import { registerOpenClawProxy, handleOpenClawUpgrade } from './openclawProxy.js';
 import { registerHermesProxy, handleHermesUpgrade, isHermesProxyUrl } from './hermesProxy.js';
 import { scanNest, nestRoutes } from './nest.js';
+import { rotateRequestLog } from './logRetention.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const STATIC_DIR = join(__dirname, '../static');
@@ -130,7 +131,7 @@ const router = createRouter();
 
 // ── Public API routes ───────────────────────────────────
 
-const PUBLIC_PREFIXES = ['/api/auth/', '/api/setup/', '/api/health', '/api/roadmap', '/api/routes', '/api/direct-login'];
+const PUBLIC_PREFIXES = ['/api/auth/', '/api/setup/', '/api/health', '/api/nest/health', '/api/roadmap', '/api/routes', '/api/direct-login'];
 
 function isPublicRoute(url) {
   return PUBLIC_PREFIXES.some((p) => url.startsWith(p));
@@ -258,7 +259,11 @@ router.get('/vendor/xterm/xterm.css', (req, res) => sendFile(res, join(XTERM_DIR
 // ── Request logging ─────────────────────────────────────
 
 const LOG_FILE = '/opt/nest/data/requests.jsonl';
-const LOG_MAX_BYTES = 5 * 1024 * 1024; // 5MB — oldest lines lost on rotation
+const LOG_SUMMARY_FILE = '/opt/nest/data/requests-summary.jsonl';
+const LOG_MAX_BYTES = 5 * 1024 * 1024; // 5MB — early-rotation trigger; retention is time-based
+const LOG_ROTATE_INTERVAL_MS = 60 * 60 * 1000; // run 7d/30d/delete retention at most hourly
+const LOG_ROTATE_MIN_MS = 60 * 1000; // floor between size-triggered runs, so bursts don't thrash IO
+let lastLogRotateAt = Date.now();
 
 function logRequest(req, res, startTime) {
   try {
@@ -272,15 +277,15 @@ function logRequest(req, res, startTime) {
       ms: Date.now() - startTime,
     }) + '\n';
     appendFileSync(LOG_FILE, line);
-    // Rotate: when file exceeds max, keep the newest half
+    // Retention: time-based archival (7d detailed → 30d summaries → delete).
+    // Runs hourly, or early (but at most once a minute) when over the size cap.
     try {
-      const size = statSync(LOG_FILE).size;
-      if (size > LOG_MAX_BYTES) {
-        const content = readFileSync(LOG_FILE, 'utf-8');
-        const lines = content.trim().split('\n');
-        const keep = lines.slice(Math.floor(lines.length / 2));
-        renameSync(LOG_FILE, LOG_FILE + '.old');
-        appendFileSync(LOG_FILE, keep.join('\n') + '\n');
+      const now = Date.now();
+      const elapsed = now - lastLogRotateAt;
+      const overCap = statSync(LOG_FILE).size > LOG_MAX_BYTES;
+      if (elapsed > LOG_ROTATE_INTERVAL_MS || (overCap && elapsed > LOG_ROTATE_MIN_MS)) {
+        lastLogRotateAt = now;
+        rotateRequestLog(LOG_FILE, LOG_SUMMARY_FILE, now);
       }
     } catch {}
   } catch {}

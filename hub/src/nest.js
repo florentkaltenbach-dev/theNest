@@ -288,6 +288,15 @@ function checkConventions(files, rootDir, pageList) {
   if (!lengthPass) failCount++;
   checks.push({ id: 'maxFileLength', pass: lengthPass, detail: lengthPass ? 'All files under 200 lines' : `Over limit: ${longFiles.map(([p, f]) => `${p} (${f.lines})`).join(', ')}` });
 
+  // 6. logRetention: request log uses the 7d/30d/delete policy, not size-only truncation
+  const indexFile = files.get('hub/src/index.js');
+  const retentionFile = files.get('hub/src/logRetention.js');
+  const retentionPass = !!retentionFile
+    && !!indexFile
+    && /rotateRequestLog|applyRetention/.test(indexFile.content);
+  if (!retentionPass) failCount++;
+  checks.push({ id: 'logRetention', pass: retentionPass, detail: retentionPass ? 'Request log archived by 7d/30d/delete policy' : 'requests.jsonl retention not wired to logRetention.js (7d/30d/delete)' });
+
   const total = checks.length;
   const status = failCount === 0 ? 'green' : failCount > total / 2 ? 'red' : 'yellow';
   return { status, checks };
@@ -508,8 +517,11 @@ export function nestRoutes(router, nestState, fullRouter, pages = []) {
   }, 'hub/src/nest.js');
 
   // 6. GET /nest/health/conventions
+  // Top-level `ok` reflects the log-retention/archive policy check (AI-39);
+  // `conventions` carries the full per-check breakdown and overall `status`.
   router.get('/nest/health/conventions', (req, res) => {
-    sendJson(res, { conventions });
+    const retention = conventions.checks.find((c) => c.id === 'logRetention');
+    sendJson(res, { ok: !!retention?.pass, conventions });
   }, 'hub/src/nest.js');
 
   // 7. GET /nest/wiring
