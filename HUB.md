@@ -41,6 +41,7 @@ The `Topic` column groups pages for the unifying address sidebar. Pages with top
 | `/routing` | `routing.html` | Agent Routing | Interact | yes |
 | `/energyhack` | `energyhack.html` | Energy Hack | Interact | yes |
 | `/council` | `council.html` | Council | Interact | yes |
+| `/waves` | `waves.html` | Waves | Interact | yes |
 | `/nest` | `nest.html` | Nest Explorer | Inspect | yes |
 | `/routes` | `routes.html` | Routes | Inspect | yes |
 | `/projects` | `projects.html` | Projects | Inspect | yes |

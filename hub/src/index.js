@@ -126,6 +126,7 @@ function defaultPageTable() {
     { path: '/inventory', file: 'inventory.html', title: 'Inventory Lab', topic: 'Interact', auth: true },
     { path: '/automation', file: 'automation.html', title: 'Auto Coder', topic: 'Interact', auth: true },
     { path: '/routing', file: 'routing.html', title: 'Agent Routing', topic: 'Interact', auth: true },
+    { path: '/waves', file: 'waves.html', title: 'Waves', topic: 'Interact', auth: true },
     { path: '/nest', file: 'nest.html', title: 'Nest Explorer', topic: 'Inspect', auth: true },
     { path: '/routes', file: 'routes.html', title: 'Routes', topic: 'Inspect', auth: true },
     { path: '/projects', file: 'projects.html', title: 'Projects', topic: 'Inspect', auth: true },
@@ -317,6 +318,7 @@ router.get('/sidebar.js', (req, res) => sendFile(res, join(STATIC_DIR, 'sidebar.
 router.get('/age-identity.js', (req, res) => sendFile(res, join(STATIC_DIR, 'age-identity.js')));
 router.get('/push-sw.js', (req, res) => sendFile(res, join(STATIC_DIR, 'push-sw.js')));
 router.get('/push-client.js', (req, res) => sendFile(res, join(STATIC_DIR, 'push-client.js')));
+router.get('/sim/wave-core.js', (req, res) => sendFile(res, join(STATIC_DIR, 'sim/wave-core.js')));
 router.get('/vendor/xterm/xterm.js', (req, res) => sendFile(res, join(XTERM_DIR, 'lib/xterm.js')));
 router.get('/vendor/xterm/xterm.css', (req, res) => sendFile(res, join(XTERM_DIR, 'css/xterm.css')));
 
