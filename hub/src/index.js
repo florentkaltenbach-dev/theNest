@@ -107,6 +107,7 @@ function defaultPageTable() {
     { path: '/terminal', file: 'terminal.html', title: 'Terminal', topic: 'Interact', auth: true },
     { path: '/tasks', file: 'tasks.html', title: 'Sessions', topic: 'Interact', auth: true },
     { path: '/scripts', file: 'scripts.html', title: 'Scripts', topic: 'Interact', auth: true },
+    { path: '/waves', file: 'waves.html', title: 'Waves', topic: 'Interact', auth: true },
     { path: '/nest', file: 'nest.html', title: 'Nest Explorer', topic: 'Inspect', auth: true },
     { path: '/routes', file: 'routes.html', title: 'Routes', topic: 'Inspect', auth: true },
     { path: '/projects', file: 'projects.html', title: 'Projects', topic: 'Inspect', auth: true },
@@ -252,6 +253,7 @@ router.get('/icon-192.png', (req, res) => sendFile(res, join(STATIC_DIR, 'icon-1
 router.get('/icon-512.png', (req, res) => sendFile(res, join(STATIC_DIR, 'icon-512.png')));
 router.get('/manifest.webmanifest', (req, res) => sendFile(res, join(STATIC_DIR, 'manifest.webmanifest')));
 router.get('/sidebar.js', (req, res) => sendFile(res, join(STATIC_DIR, 'sidebar.js')));
+router.get('/sim/wave-core.js', (req, res) => sendFile(res, join(STATIC_DIR, 'sim/wave-core.js')));
 router.get('/vendor/xterm/xterm.js', (req, res) => sendFile(res, join(XTERM_DIR, 'lib/xterm.js')));
 router.get('/vendor/xterm/xterm.css', (req, res) => sendFile(res, join(XTERM_DIR, 'css/xterm.css')));
 
