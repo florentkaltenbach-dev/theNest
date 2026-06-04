@@ -45,6 +45,17 @@
   .toast.err{background:#b91c1c}
   .invalid{background:#fef3c7;border:1px solid #fcd34d;border-radius:6px;padding:10px 12px;margin-bottom:12px;font-size:13px}
   .invalid h3{margin:0 0 4px 0;font-size:13px;color:#854d0e;text-transform:uppercase;letter-spacing:0.4px}
+  .logs{margin-top:4px;border-top:1px solid #f0f0f0;padding-top:8px}
+  .logs-head{font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:6px}
+  .log-body{max-height:180px;overflow:auto;background:#0b1020;border-radius:6px;padding:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:1.5}
+  .log-body .empty{color:#94a3b8;font-family:system-ui,sans-serif;font-size:12px;font-style:italic}
+  .log-line{display:flex;gap:8px;white-space:pre-wrap;word-break:break-word;color:#cbd5e1}
+  .log-ts{color:#64748b;flex:0 0 auto}
+  .log-level{flex:0 0 auto;font-weight:700;text-transform:uppercase}
+  .log-line.lvl-error .log-level,.log-line.lvl-fatal .log-level{color:#f87171}
+  .log-line.lvl-warn .log-level{color:#fbbf24}
+  .log-line.lvl-info .log-level{color:#60a5fa}
+  .log-line.lvl-debug .log-level,.log-line.lvl-trace .log-level{color:#94a3b8}
 </style>
 <script src="/sidebar.js"></script>
 </head>
@@ -59,7 +70,9 @@
   <div id="invalid"></div>
   <div id="app">Loading…</div>
 </div>
-<script>
+<script type="module">
+import { formatLogLines } from "/appendages/logFormat.js";
+
 const t = localStorage.getItem("nest_token");
 if (!t) location.href = "/login";
 
@@ -128,7 +141,46 @@ function renderCard(a) {
       </div>
       ${renderMatched(a)}
       <div class="actions">${renderActions(a)}</div>
+      ${renderLogsBlock(a)}
     </div>`;
+}
+
+// Read-only logs panel. A live log source only exists for brownfield
+// (discovery) appendages via GET /api/appendages/:name/logs. Everything else
+// renders the "no logs available" empty state. No control buttons here.
+function renderLogsBlock(a) {
+  const container = a.mode === "discovery" ? (a.matched || []).filter(Boolean)[0] || "" : "";
+  return `
+    <div class="logs" data-id="${esc(a.id)}" data-mode="${esc(a.mode)}" data-container="${esc(container)}">
+      <div class="logs-head">Recent logs</div>
+      <div class="log-body"><div class="empty">No logs available</div></div>
+    </div>`;
+}
+
+function renderLogLine(l) {
+  // l.text is already HTML-escaped by formatLogLines; ts/level are escaped here.
+  return `<div class="log-line lvl-${esc(l.level)}"><span class="log-ts">${esc(l.ts)}</span><span class="log-level">${esc(l.level)}</span><span class="log-text">${l.text}</span></div>`;
+}
+
+async function renderLogs() {
+  const headers = { Authorization: "Bearer " + t };
+  const blocks = document.querySelectorAll('.logs[data-mode="discovery"]');
+  for (const block of blocks) {
+    const body = block.querySelector(".log-body");
+    const id = block.dataset.id;
+    const container = block.dataset.container;
+    if (!container) continue;  // leave the empty state in place
+    try {
+      const url = `/api/appendages/${encodeURIComponent(id)}/logs?container=${encodeURIComponent(container)}&lines=200`;
+      const r = await fetch(url, { headers });
+      if (!r.ok) continue;
+      const d = await r.json();
+      const lines = formatLogLines([d.stdout, d.stderr], { limit: 200 });
+      if (lines.length) body.innerHTML = lines.map(renderLogLine).join("");
+    } catch {
+      // Network/parse error — keep the empty state, never throw.
+    }
+  }
 }
 
 function pickHostFor(a) {
@@ -175,6 +227,7 @@ async function load() {
     document.getElementById("app").innerHTML = `<div class="grid">${
       d1.appendages.map(renderCard).join("")
     }</div>`;
+    renderLogs();  // read-only: fetch + render logs where a source exists
   } catch (e) {
     document.getElementById("app").innerHTML = `<div class="err">${esc(e.message)}</div>`;
   }
