@@ -45,6 +45,21 @@
   .toast.err{background:#b91c1c}
   .invalid{background:#fef3c7;border:1px solid #fcd34d;border-radius:6px;padding:10px 12px;margin-bottom:12px;font-size:13px}
   .invalid h3{margin:0 0 4px 0;font-size:13px;color:#854d0e;text-transform:uppercase;letter-spacing:0.4px}
+  .wizard{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:16px;margin-bottom:16px}
+  .wizard-head{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
+  .wizard-head h2{margin:0;font-size:16px}
+  .wizard-steps{display:flex;gap:6px;margin:0 0 12px 0;list-style:none;padding:0;flex-wrap:wrap}
+  .wizard-steps li{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;color:#6b7280;background:#f1f5f9;border-radius:10px;padding:2px 10px}
+  .wizard-steps li.active{background:#1a1a2e;color:#fff}
+  .wizard-steps li.done{background:#dcfce7;color:#166534}
+  .wizard-field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;max-width:360px}
+  .wizard-field label{font-size:12px;font-weight:600;color:#374151}
+  .wizard-field input{font:inherit;padding:6px 10px;border:1px solid #d1d5db;border-radius:6px}
+  .wizard-nav{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .wizard-nav button{font:inherit;padding:6px 12px;border:1px solid #d1d5db;border-radius:6px;background:#fff;color:#1a1a2e;cursor:pointer;font-weight:600;font-size:13px}
+  .wizard-nav button.primary{background:#1a1a2e;color:#fff;border-color:#1a1a2e}
+  .wizard-nav button:disabled{opacity:0.5;cursor:not-allowed}
+  .wizard-done{color:#166534;font-weight:600;font-size:13px}
 </style>
 <script src="/sidebar.js"></script>
 </head>
@@ -56,6 +71,7 @@
     <button id="test-mail" title="Send a test mail to the address on file">Send test mail</button>
     <span class="meta" id="meta"></span>
   </div>
+  <section class="wizard" id="wizard" hidden></section>
   <div id="invalid"></div>
   <div id="app">Loading…</div>
 </div>
@@ -237,6 +253,75 @@ document.getElementById("test-mail").addEventListener("click", async () => {
 });
 load();
 setInterval(load, 30_000);  // periodic refresh so SSH-discovered status stays current
+</script>
+<script type="module">
+// Install wizard: render the current step from the pure, DOM-free state module.
+import { createWizard, next, prev, canAdvance, isComplete, setField }
+  from "/appendages/wizard.js";
+
+// Static client-side step definition (no server route needed for now).
+const WIZARD_STEPS = [
+  { id: "select",  title: "Select appendage", required: ["appendageId"],
+    fields: [{ name: "appendageId", label: "Appendage ID", placeholder: "e.g. hermes" }] },
+  { id: "host",    title: "Choose host", required: ["hostname"],
+    fields: [{ name: "hostname", label: "Target host", placeholder: "e.g. nest" }] },
+  { id: "confirm", title: "Confirm", required: ["confirm"],
+    fields: [{ name: "confirm", label: 'Type "yes" to confirm', placeholder: "yes" }] },
+];
+
+const escW = s => String(s ?? "").replace(/[&<>"]/g,
+  m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
+
+const el = document.getElementById("wizard");
+let state = createWizard(WIZARD_STEPS);
+
+function render() {
+  const step = state.steps[state.index];
+  const last = state.steps.length - 1;
+  const done = isComplete(state);
+  const crumbs = state.steps.map((s, i) => {
+    const cls = i === state.index ? "active" : i < state.index ? "done" : "";
+    return `<li class="${cls}">${escW(s.title || s.id)}</li>`;
+  }).join("");
+  const fields = (step.fields || []).map(f => `
+    <div class="wizard-field">
+      <label for="wz-${escW(f.name)}">${escW(f.label || f.name)}</label>
+      <input id="wz-${escW(f.name)}" data-field="${escW(f.name)}"
+             placeholder="${escW(f.placeholder || "")}"
+             value="${escW(state.values[f.name] ?? "")}">
+    </div>`).join("");
+  el.hidden = false;
+  el.innerHTML = `
+    <div class="wizard-head">
+      <h2>Install wizard</h2>
+      <span class="meta">Step ${state.index + 1} of ${state.steps.length}</span>
+    </div>
+    <ul class="wizard-steps">${crumbs}</ul>
+    <div class="wizard-body">${fields}</div>
+    <div class="wizard-nav">
+      <button id="wz-prev" ${state.index === 0 ? "disabled" : ""}>Back</button>
+      <button id="wz-next" class="primary"
+        ${(!canAdvance(state) || state.index === last) ? "disabled" : ""}>Next</button>
+      ${done ? `<span class="wizard-done">✓ Ready to install ${escW(state.values.appendageId)}</span>` : ""}
+    </div>`;
+
+  el.querySelectorAll("input[data-field]").forEach(input => {
+    input.addEventListener("input", () => {
+      state = setField(state, input.dataset.field, input.value);
+      // Re-render to update step crumbs / button state without losing focus.
+      const name = input.dataset.field;
+      render();
+      const again = document.getElementById("wz-" + name);
+      if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+    });
+  });
+  const prevBtn = document.getElementById("wz-prev");
+  const nextBtn = document.getElementById("wz-next");
+  if (prevBtn) prevBtn.addEventListener("click", () => { state = prev(state); render(); });
+  if (nextBtn) nextBtn.addEventListener("click", () => { state = next(state); render(); });
+}
+
+render();
 </script>
 </body>
 </html>
