@@ -1,0 +1,19 @@
+# config/website-Caddyfile
+# Shared Caddy edge for the website appendage extended stack (D2 / AI-42).
+# Loaded read-only by the `caddy` service in docker-compose.shared.yml.
+#
+# Internal-only listener: Nest's outer Caddy (TLS terminator) reverse-proxies
+# down to 127.0.0.1:8088. Here we route the static website and the Matomo
+# analytics surface that lives behind it.
+
+:80 {
+	# Matomo analytics surface.
+	handle_path /analytics/* {
+		reverse_proxy matomo:80
+	}
+
+	# Static website content (served by the `website` nginx appendage).
+	handle {
+		reverse_proxy host.docker.internal:8080
+	}
+}

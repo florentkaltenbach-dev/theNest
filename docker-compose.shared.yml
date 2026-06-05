@@ -1,0 +1,86 @@
+# docker-compose.shared.yml
+# Website appendage — extended stack (D2 / AI-42).
+#
+# Mirrors stoneshop's shared-stack pattern: a Matomo analytics container backed
+# by a shared MariaDB service and fronted by a shared Caddy reverse proxy.
+# The plain static `website` appendage (appendages/website.json, nginx:alpine)
+# remains the content origin; this compose adds analytics + the shared edge so
+# the website and its analytics are exposed through one Caddy.
+#
+# Data persists on the host under /opt/nest/data/website/* so containers stay
+# disposable. Secrets (DB passwords) come from the environment / config.env;
+# never commit real credentials here.
+#
+# Bring up:
+#   docker compose -f docker-compose.shared.yml up -d
+# Tear down (keep volumes):
+#   docker compose -f docker-compose.shared.yml down
+
+services:
+  # Shared MariaDB — backs Matomo (and any other appendage on the shared stack).
+  mariadb:
+    image: mariadb:11
+    container_name: nest-shared-mariadb
+    restart: unless-stopped
+    environment:
+      - MARIADB_DATABASE=${MATOMO_DB_NAME:-matomo}
+      - MARIADB_USER=${MATOMO_DB_USER:-matomo}
+      - MARIADB_PASSWORD=${MATOMO_DB_PASSWORD:?set MATOMO_DB_PASSWORD in config.env}
+      - MARIADB_ROOT_PASSWORD=${MARIADB_ROOT_PASSWORD:?set MARIADB_ROOT_PASSWORD in config.env}
+      - MARIADB_AUTO_UPGRADE=1
+    volumes:
+      - ${NEST_WEBSITE_DATA:-/opt/nest/data/website}/mariadb:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    labels:
+      - "nest.component=shared-mariadb"
+      - "nest.appendage=website"
+
+  # Matomo — analytics appendage for the website. Reaches MariaDB over the
+  # compose network via the `mariadb` service name; persists config + plugins.
+  matomo:
+    image: matomo:5
+    container_name: nest-matomo
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      - MATOMO_DATABASE_HOST=mariadb
+      - MATOMO_DATABASE_ADAPTER=mysql
+      - MATOMO_DATABASE_DBNAME=${MATOMO_DB_NAME:-matomo}
+      - MATOMO_DATABASE_USERNAME=${MATOMO_DB_USER:-matomo}
+      - MATOMO_DATABASE_PASSWORD=${MATOMO_DB_PASSWORD:?set MATOMO_DB_PASSWORD in config.env}
+    volumes:
+      - ${NEST_WEBSITE_DATA:-/opt/nest/data/website}/matomo:/var/www/html
+    healthcheck:
+      test: ["CMD", "php", "-v"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    labels:
+      - "nest.component=matomo"
+      - "nest.appendage=website"
+
+  # Shared Caddy — the reverse-proxy edge for the website + Matomo. Same shared
+  # pattern stoneshop uses: one Caddy fronts every service on the stack.
+  caddy:
+    image: caddy:2-alpine
+    container_name: nest-shared-caddy
+    restart: unless-stopped
+    depends_on:
+      - matomo
+    ports:
+      - "127.0.0.1:8088:80"
+    volumes:
+      - ./config/website-Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${NEST_WEBSITE_DATA:-/opt/nest/data/website}/caddy/data:/data
+      - ${NEST_WEBSITE_DATA:-/opt/nest/data/website}/caddy/config:/config
+    labels:
+      - "nest.component=shared-caddy"
+      - "nest.appendage=website"
