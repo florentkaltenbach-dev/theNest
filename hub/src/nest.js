@@ -248,7 +248,12 @@ function detectWiring(files) {
 
 // ── Convention checks ──────────────────────────────────
 
-function checkConventions(files, rootDir, pageList) {
+/**
+ * Run all source-tree convention checks plus the website extended-stack audit.
+ * @param {Map<string,Object>} files @param {string} rootDir @param {Array} pageList
+ * @returns {{ status: string, checks: Array<{id,pass,status,detail}> }}
+ */
+export function checkConventions(files, rootDir, pageList) {
   const checks = [];
   let failCount = 0;
 
@@ -398,10 +403,27 @@ function checkConventions(files, rootDir, pageList) {
   if (!tls.pass) failCount++;
   checks.push(tls);
 
+  // website-extended-stack: shared compose defines Matomo + shared MariaDB + Caddy
+  const composePath = join(rootDir, 'docker-compose.shared.yml');
+  let stackPass = false;
+  let stackDetail = 'docker-compose.shared.yml missing';
+  if (existsSync(composePath)) {
+    const compose = readFileSync(composePath, 'utf-8');
+    const missing = ['matomo', 'mariadb', 'caddy'].filter((s) => !new RegExp(s, 'i').test(compose));
+    stackPass = missing.length === 0;
+    stackDetail = stackPass
+      ? 'Website extended stack defines Matomo, shared MariaDB, and Caddy'
+      : `docker-compose.shared.yml missing services: ${missing.join(', ')}`;
+  }
+  if (!stackPass) failCount++;
+  checks.push({ id: 'website-extended-stack', pass: stackPass, detail: stackDetail });
+
   const total = checks.length;
   const status = failCount === 0 ? 'green' : failCount > total / 2 ? 'red' : 'yellow';
   // `ok` is scoped to this ticket's surface (the key-exchange implementation);
   // `status` still reflects the whole tree, which carries pre-existing debt.
+  // Expose a string status per check ('pass'|'fail') alongside the boolean.
+  for (const c of checks) c.status = c.pass ? 'pass' : 'fail';
   return { ok: keyPass, status, checks };
 }
 
