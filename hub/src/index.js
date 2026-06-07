@@ -34,6 +34,7 @@ import { observabilityRoutes } from './routes/observability.js';
 import { hermesEvalRoutes } from './routes/hermesEval.js';
 import { tokenHistoryRoutes } from './routes/tokenHistory.js';
 import { mailRoutes } from './routes/mail.js';
+import { pushRoutes } from './routes/push.js';
 import { automationRoutes } from './routes/automation.js';
 import { energyhackRoutes } from './routes/energyhack.js';
 import { councilRoutes } from './routes/council.js';
@@ -241,6 +242,7 @@ observabilityRoutes(api);
 hermesEvalRoutes(api);
 tokenHistoryRoutes(api);
 mailRoutes(api);
+pushRoutes(api);
 automationRoutes(api);
 energyhackRoutes(api);
 councilRoutes(api);
@@ -292,6 +294,8 @@ router.get('/icon-512.png', (req, res) => sendFile(res, join(STATIC_DIR, 'icon-5
 router.get('/manifest.webmanifest', (req, res) => sendFile(res, join(STATIC_DIR, 'manifest.webmanifest')));
 router.get('/sidebar.js', (req, res) => sendFile(res, join(STATIC_DIR, 'sidebar.js')));
 router.get('/age-identity.js', (req, res) => sendFile(res, join(STATIC_DIR, 'age-identity.js')));
+router.get('/push-sw.js', (req, res) => sendFile(res, join(STATIC_DIR, 'push-sw.js')));
+router.get('/push-client.js', (req, res) => sendFile(res, join(STATIC_DIR, 'push-client.js')));
 router.get('/vendor/xterm/xterm.js', (req, res) => sendFile(res, join(XTERM_DIR, 'lib/xterm.js')));
 router.get('/vendor/xterm/xterm.css', (req, res) => sendFile(res, join(XTERM_DIR, 'css/xterm.css')));
 

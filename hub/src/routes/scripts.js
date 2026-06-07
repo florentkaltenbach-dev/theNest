@@ -6,6 +6,7 @@ import { readdir, readFile, stat } from "fs/promises";
 import { join, dirname, basename, resolve } from "path";
 import { fileURLToPath } from "url";
 import { sendJson, sendError, parseQuery } from '../server.js';
+import { pushTaskComplete } from '../push.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SCRIPTS_DIR = join(__dirname, "../../../scripts");
@@ -241,5 +242,7 @@ async function executeScript(run, scriptContent, serverIp) {
   } finally {
     ssh.dispose();
     run.finishedAt = Date.now();
+    // Task-completion event → shared push-delivery service (best-effort).
+    pushTaskComplete(run.script, run.status, run.output.slice(-1)[0] || "").catch(() => {});
   }
 }

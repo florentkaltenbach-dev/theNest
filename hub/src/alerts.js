@@ -6,6 +6,7 @@ import { getAgentData } from "./ws/agentHandler.js";
 import { getSshDiscovery } from "./ssh-discovery.js";
 import { loadAppendages } from "./appendages.js";
 import { sendMail } from "./mail.js";
+import { pushAlert } from "./push.js";
 
 const HOST_OFFLINE_THRESHOLD_MS = parseInt(process.env.NEST_HOST_OFFLINE_THRESHOLD_MS || "180000", 10);
 const TICK_MS = parseInt(process.env.NEST_ALERT_TICK_MS || "60000", 10);
@@ -18,7 +19,12 @@ function recipients() {
 const hostState = new Map();        // hostname → "ok" | "offline" | null
 const appendageState = new Map();   // appendageId → "installed" | "missing" | "partial" | null
 
-function classifyHost(h) {
+/**
+ * Classify a host as reachable or not.
+ * @param {{ connected?: boolean, lastSeen?: number }} h
+ * @returns {"ok" | "offline"}
+ */
+export function classifyHost(h) {
   if (!h.connected) return "offline";
   if (h.lastSeen && Date.now() - h.lastSeen > HOST_OFFLINE_THRESHOLD_MS) return "offline";
   return "ok";
@@ -28,7 +34,7 @@ function classifyHost(h) {
  * @returns {"installed" | "missing" | "partial" | null}
  *   null = no signal yet (no transitions counted while either prev or next is null).
  */
-function classifyAppendage(a, hosts, isDiscovery) {
+export function classifyAppendage(a, hosts, isDiscovery) {
   if (isDiscovery) {
     // Discovery: target host must be reachable AND have containers reported.
     const host = hosts.find((h) => h.hostname === a.host);
@@ -46,6 +52,7 @@ function classifyAppendage(a, hosts, isDiscovery) {
 }
 
 async function notify(subject, body) {
+  // Mail leg — each recipient independent; one failure never blocks the rest.
   for (const to of recipients()) {
     try {
       await sendMail({ to, subject, body });
@@ -53,6 +60,13 @@ async function notify(subject, body) {
     } catch (e) {
       console.warn(`alert mail failed (${to}): ${e.message}`);
     }
+  }
+  // Push leg — shared with task-completion events. Isolated from the mail leg
+  // so a push failure never disrupts mail delivery (or vice versa).
+  try {
+    await pushAlert(subject, body);
+  } catch (e) {
+    console.warn(`alert push failed: ${e.message}`);
   }
 }
 
@@ -127,10 +141,18 @@ async function tick() {
 }
 
 let timer;
+
+/** Start the periodic alert watchdog (first tick silent). */
 export function startAlertWatchdog() {
   if (timer) clearInterval(timer);
   tick().catch((e) => console.warn(`alert watchdog tick failed: ${e.message}`));
   timer = setInterval(() => {
     tick().catch((e) => console.warn(`alert watchdog tick failed: ${e.message}`));
   }, TICK_MS);
+  timer.unref?.();
+}
+
+/** Stop the periodic alert watchdog. */
+export function stopAlertWatchdog() {
+  if (timer) { clearInterval(timer); timer = undefined; }
 }
