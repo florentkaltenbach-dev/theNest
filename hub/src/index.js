@@ -31,6 +31,7 @@ import { artifactRoutes } from './routes/artifacts.js';
 import { canvasRoutes } from './routes/canvas.js';
 import { observabilityRoutes } from './routes/observability.js';
 import { mailRoutes } from './routes/mail.js';
+import { pushRoutes } from './routes/push.js';
 import { automationRoutes } from './routes/automation.js';
 import { startSshDiscovery } from './ssh-discovery.js';
 import { startAlertWatchdog } from './alerts.js';
@@ -214,6 +215,7 @@ artifactRoutes(api);
 canvasRoutes(api);
 observabilityRoutes(api);
 mailRoutes(api);
+pushRoutes(api);
 automationRoutes(api);
 
 // Authenticated OpenClaw WebChat and Hermes dashboard proxies. Must be
@@ -255,6 +257,8 @@ router.get('/icon-192.png', (req, res) => sendFile(res, join(STATIC_DIR, 'icon-1
 router.get('/icon-512.png', (req, res) => sendFile(res, join(STATIC_DIR, 'icon-512.png')));
 router.get('/manifest.webmanifest', (req, res) => sendFile(res, join(STATIC_DIR, 'manifest.webmanifest')));
 router.get('/sidebar.js', (req, res) => sendFile(res, join(STATIC_DIR, 'sidebar.js')));
+router.get('/push-sw.js', (req, res) => sendFile(res, join(STATIC_DIR, 'push-sw.js')));
+router.get('/push-client.js', (req, res) => sendFile(res, join(STATIC_DIR, 'push-client.js')));
 router.get('/vendor/xterm/xterm.js', (req, res) => sendFile(res, join(XTERM_DIR, 'lib/xterm.js')));
 router.get('/vendor/xterm/xterm.css', (req, res) => sendFile(res, join(XTERM_DIR, 'css/xterm.css')));
 

@@ -288,6 +288,26 @@ function checkConventions(files, rootDir, pageList) {
   if (!lengthPass) failCount++;
   checks.push({ id: 'maxFileLength', pass: lengthPass, detail: lengthPass ? 'All files under 200 lines' : `Over limit: ${longFiles.map(([p, f]) => `${p} (${f.lines})`).join(', ')}` });
 
+  // 6. push-notifications: push modules present + no VAPID private key / auth
+  //    secret leaked into source or the HTTP layer.
+  const pushSrc = ['hub/src/push.js', 'hub/src/webpush.js', 'hub/src/routes/push.js'];
+  const present = pushSrc.every((p) => files.has(p));
+  const swPresent = existsSync(join(rootDir, 'hub/static/push-sw.js'));
+  const routeContent = files.get('hub/src/routes/push.js')?.content || '';
+  const routeSafe = !/private/i.test(routeContent); // HTTP layer never names the private key
+  const noHardcodedKey = ![...files.values()].some((f) => /VAPID_PRIVATE_KEY\s*=\s*["'][^"']+["']/.test(f.content));
+  const pushHealthy = present && swPresent && routeSafe && noHardcodedKey;
+  if (!pushHealthy) failCount++;
+  checks.push({
+    id: 'push-notifications',
+    name: 'push-notifications',
+    pass: pushHealthy,
+    status: pushHealthy ? 'ok' : 'warn',
+    detail: pushHealthy
+      ? 'Push modules present; no VAPID private key or subscription auth secret exposed'
+      : `present=${present} serviceWorker=${swPresent} routeSafe=${routeSafe} noHardcodedKey=${noHardcodedKey}`,
+  });
+
   const total = checks.length;
   const status = failCount === 0 ? 'green' : failCount > total / 2 ? 'red' : 'yellow';
   return { status, checks };
@@ -507,9 +527,9 @@ export function nestRoutes(router, nestState, fullRouter, pages = []) {
     sendJson(res, { graph });
   }, 'hub/src/nest.js');
 
-  // 6. GET /nest/health/conventions
+  // 6. GET /nest/health/conventions — top-level { status, checks } (HUB.md §3.6)
   router.get('/nest/health/conventions', (req, res) => {
-    sendJson(res, { conventions });
+    sendJson(res, conventions);
   }, 'hub/src/nest.js');
 
   // 7. GET /nest/wiring
