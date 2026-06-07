@@ -293,6 +293,26 @@ function checkConventions(files, rootDir, pageList) {
   if (!lengthPass) failCount++;
   checks.push({ id: 'maxFileLength', pass: lengthPass, detail: lengthPass ? 'All files under 200 lines' : `Over limit: ${longFiles.map(([p, f]) => `${p} (${f.lines})`).join(', ')}` });
 
+  // 6. age-key-derivation: passphrase derives an age identity stored in
+  //    device storage; the passphrase itself is never persisted or logged.
+  const ageFile = join(rootDir, 'hub/static/age-identity.js');
+  let ageOk = false;
+  let ageDetail;
+  if (!existsSync(ageFile)) {
+    ageDetail = 'hub/static/age-identity.js missing';
+  } else {
+    const src = readFileSync(ageFile, 'utf-8');
+    const derives = /PBKDF2/.test(src) && /X25519/.test(src) && /age-secret-key-/.test(src);
+    const reuses = /getOrCreateIdentity/.test(src) && /getStoredIdentity/.test(src);
+    const leaks = /\.setItem\([^)]*passphrase|console\.(log|info|debug)\([^)]*passphrase/i.test(src);
+    if (!derives) ageDetail = 'no passphrase→age identity derivation found';
+    else if (!reuses) ageDetail = 'identity reuse-on-existing not implemented';
+    else if (leaks) ageDetail = 'passphrase persisted or logged';
+    else { ageOk = true; ageDetail = 'passphrase derives age identity; passphrase not persisted'; }
+  }
+  if (!ageOk) failCount++;
+  checks.push({ id: 'age-key-derivation', pass: ageOk, ok: ageOk, detail: ageDetail });
+
   const total = checks.length;
   const status = failCount === 0 ? 'green' : failCount > total / 2 ? 'red' : 'yellow';
   return { status, checks };
