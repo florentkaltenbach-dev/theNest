@@ -18,6 +18,7 @@ import {
 import { healthRoutes } from './routes/health.js';
 import { serverRoutes } from './routes/servers.js';
 import { authRoutes, loadTokens, saveTokens, hashToken, ensureJwtSecret } from './routes/auth.js';
+import { webauthnRoutes } from './routes/webauthn.js';
 import { scriptRoutes } from './routes/scripts.js';
 import { secretRoutes } from './routes/secrets.js';
 import { appendageRoutes } from './routes/appendages.js';
@@ -222,6 +223,7 @@ async function authMiddleware(req, res) {
 const api = router.withPrefix('/api');
 
 authRoutes(api, jwt);
+webauthnRoutes(api, jwt);
 healthRoutes(api);
 serverRoutes(api);
 scriptRoutes(api);

@@ -1,7 +1,7 @@
 // hub/src/routes/auth.js
 //
 // Authentication: login, users, invites, API tokens.
-// Exports: authRoutes(router, jwt), loadTokens, saveTokens, hashToken, ensureJwtSecret
+// Exports: authRoutes(router, jwt), loadUsers, loadTokens, saveTokens, hashToken, ensureJwtSecret
 // Depends: NEST_JWT_SECRET env var (auto-generated if missing)
 
 import { randomBytes, createHash, scryptSync, timingSafeEqual } from 'node:crypto';
@@ -88,7 +88,8 @@ function setTokenCookie(req, res, token) {
 
 // ── User storage ────────────────────────────────────────
 
-async function loadUsers() {
+/** @returns {Promise<Array>} all users, or [] if none stored */
+export async function loadUsers() {
   try {
     if (existsSync(USERS_FILE)) {
       return JSON.parse(await readFile(USERS_FILE, 'utf-8'));

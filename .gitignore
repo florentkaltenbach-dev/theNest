@@ -19,6 +19,7 @@ hub/dist/
 !hub/static/icon-512.png
 
 tokens.json
+webauthn.json
 state/linear.json
 
 # Agent "dreams" runtime cache — regenerated recall index + event log, not source.

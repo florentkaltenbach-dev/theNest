@@ -329,6 +329,28 @@ function checkConventions(files, rootDir, pageList) {
   if (!keyPass) failCount++;
   checks.push({ id: 'keyExchange', pass: keyPass, detail: keyPass ? 'Key-exchange implementation clean' : `Issues: ${keyIssues.join(', ')}` });
 
+  // 8. webauthn: passkey flow present, challenges protected, no secret material stored
+  const waLib = files.get('hub/src/lib/webauthn.js');
+  const waRoute = files.get('hub/src/routes/webauthn.js');
+  const waReasons = [];
+  if (!waLib || !waRoute) {
+    waReasons.push('passkey module missing');
+  } else {
+    const libSrc = waLib.content;
+    const combined = libSrc + waRoute.content;
+    if (!/consumeChallenge/.test(libSrc) || !/challenges\.delete\(/.test(libSrc)) waReasons.push('challenges not single-use');
+    if (!/expires/.test(libSrc)) waReasons.push('challenges do not expire');
+    // Guard against persisting secret material: storage must hold public keys only.
+    if (/\bprivate[_-]?[Kk]ey\b/.test(combined)) waReasons.push('secret key material referenced in storage');
+    if (/\bbio[a-z]*metric\b/i.test(combined)) waReasons.push('user biometric data referenced');
+  }
+  const waPass = waReasons.length === 0;
+  if (!waPass) failCount++;
+  const waDetail = waPass
+    ? 'Passkey challenges are single-use + expiring; only public credential data stored'
+    : waReasons.join('; ');
+  checks.push({ id: 'webauthn', pass: waPass, ok: waPass, detail: waDetail });
+
   const total = checks.length;
   const status = failCount === 0 ? 'green' : failCount > total / 2 ? 'red' : 'yellow';
   // `ok` is scoped to this ticket's surface (the key-exchange implementation);
@@ -552,7 +574,7 @@ export function nestRoutes(router, nestState, fullRouter, pages = []) {
 
   // 6. GET /nest/health/conventions
   router.get('/nest/health/conventions', (req, res) => {
-    sendJson(res, { ok: conventions.ok, conventions });
+    sendJson(res, { ok: conventions.ok, status: conventions.status, checks: conventions.checks, conventions });
   }, 'hub/src/nest.js');
 
   // 7. GET /nest/wiring
