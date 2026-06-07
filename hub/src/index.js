@@ -32,6 +32,7 @@ import { canvasRoutes } from './routes/canvas.js';
 import { observabilityRoutes } from './routes/observability.js';
 import { mailRoutes } from './routes/mail.js';
 import { automationRoutes } from './routes/automation.js';
+import { webhookRoutes } from './routes/webhook.js';
 import { startSshDiscovery } from './ssh-discovery.js';
 import { startAlertWatchdog } from './alerts.js';
 import { handleAgentWs, handleClientWs } from './ws/agentHandler.js';
@@ -132,7 +133,7 @@ const router = createRouter();
 
 // ── Public API routes ───────────────────────────────────
 
-const PUBLIC_PREFIXES = ['/api/auth/', '/api/setup/', '/api/health', '/api/roadmap', '/api/routes', '/api/direct-login'];
+const PUBLIC_PREFIXES = ['/api/auth/', '/api/setup/', '/api/health', '/api/nest/health/conventions', '/api/roadmap', '/api/routes', '/api/direct-login', '/api/webhook/'];
 
 function isPublicRoute(url) {
   return PUBLIC_PREFIXES.some((p) => url.startsWith(p));
@@ -215,6 +216,7 @@ canvasRoutes(api);
 observabilityRoutes(api);
 mailRoutes(api);
 automationRoutes(api);
+webhookRoutes(api);
 
 // Authenticated OpenClaw WebChat and Hermes dashboard proxies. Must be
 // registered before page routes.
@@ -301,8 +303,9 @@ const server = createServer(async (req, res) => {
 
   const url = req.url.split('?')[0];
 
-  // Parse body for POST/PUT/DELETE. /claw and /hermes are proxied as streams.
-  if (req.method !== 'GET' && req.method !== 'HEAD' && !url.startsWith('/claw') && !isHermesProxyUrl(url)) {
+  // Parse body for POST/PUT/DELETE. /claw and /hermes are proxied as streams;
+  // /api/webhook needs the raw bytes intact for HMAC signature verification.
+  if (req.method !== 'GET' && req.method !== 'HEAD' && !url.startsWith('/claw') && !isHermesProxyUrl(url) && !url.startsWith('/api/webhook/')) {
     try {
       req.body = await parseBody(req);
     } catch {
