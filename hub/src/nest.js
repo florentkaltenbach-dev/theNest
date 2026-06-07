@@ -8,6 +8,7 @@ import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, resolve, relative, dirname, extname, sep } from 'node:path';
 import { execSync } from 'node:child_process';
 import { sendJson, sendError, parseQuery } from './server.js';
+import { checkAutoTls } from './autotls.js';
 
 // ── Service definitions ────────────────────────────────
 
@@ -391,6 +392,11 @@ function checkConventions(files, rootDir, pageList) {
       ? 'Caddy admin API route client wired and CADDY_ADMIN_URL configured'
       : `Dynamic Caddy routing not fully set up: ${caddyMissing.join(', ')}`,
   });
+
+  // appendageAutoTls: declared appendage routes have current Caddy auto-TLS config
+  const tls = checkAutoTls();
+  if (!tls.pass) failCount++;
+  checks.push(tls);
 
   const total = checks.length;
   const status = failCount === 0 ? 'green' : failCount > total / 2 ? 'red' : 'yellow';
