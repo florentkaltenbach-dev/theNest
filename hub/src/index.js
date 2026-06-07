@@ -32,6 +32,7 @@ import { canvasRoutes } from './routes/canvas.js';
 import { observabilityRoutes } from './routes/observability.js';
 import { mailRoutes } from './routes/mail.js';
 import { automationRoutes } from './routes/automation.js';
+import { caddyRoutes } from './routes/caddy.js';
 import { startSshDiscovery } from './ssh-discovery.js';
 import { startAlertWatchdog } from './alerts.js';
 import { handleAgentWs, handleClientWs } from './ws/agentHandler.js';
@@ -132,7 +133,7 @@ const router = createRouter();
 
 // ── Public API routes ───────────────────────────────────
 
-const PUBLIC_PREFIXES = ['/api/auth/', '/api/setup/', '/api/health', '/api/roadmap', '/api/routes', '/api/direct-login'];
+const PUBLIC_PREFIXES = ['/api/auth/', '/api/setup/', '/api/health', '/api/nest/health', '/api/roadmap', '/api/routes', '/api/direct-login'];
 
 function isPublicRoute(url) {
   return PUBLIC_PREFIXES.some((p) => url.startsWith(p));
@@ -215,6 +216,7 @@ canvasRoutes(api);
 observabilityRoutes(api);
 mailRoutes(api);
 automationRoutes(api);
+caddyRoutes(api);
 
 // Authenticated OpenClaw WebChat and Hermes dashboard proxies. Must be
 // registered before page routes.
