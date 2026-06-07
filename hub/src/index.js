@@ -41,6 +41,7 @@ import { councilRoutes } from './routes/council.js';
 import { routingRoutes } from './routes/routing.js';
 import { keyRoutes } from './routes/keys.js';
 import { caddyRoutes } from './routes/caddy.js';
+import { webhookRoutes } from './routes/webhook.js';
 import { startSshDiscovery } from './ssh-discovery.js';
 import { startAlertWatchdog } from './alerts.js';
 import { handleAgentWs, handleClientWs } from './ws/agentHandler.js';
@@ -154,7 +155,7 @@ const router = createRouter();
 // `/api/nest/health` is the self-audit summary only (status + convention checks),
 // same disclosure tier as the already-public `/api/health` and `/api/routes`. The
 // source-browsing `/api/nest/file|folder|graph` endpoints stay behind auth.
-const PUBLIC_PREFIXES = ['/api/auth/', '/api/setup/', '/api/health', '/api/nest/health', '/api/roadmap', '/api/routes', '/api/direct-login', '/api/nest/keys', '/api/nest/health/conventions'];
+const PUBLIC_PREFIXES = ['/api/auth/', '/api/setup/', '/api/health', '/api/nest/health', '/api/roadmap', '/api/routes', '/api/direct-login', '/api/nest/keys', '/api/nest/health/conventions', '/api/webhook/'];
 
 function isPublicRoute(url) {
   return PUBLIC_PREFIXES.some((p) => url.startsWith(p));
@@ -255,6 +256,7 @@ routingRoutes(api);
 kanbanRoutes(api);
 keyRoutes(api);
 caddyRoutes(api);
+webhookRoutes(api);
 
 // Authenticated OpenClaw WebChat and Hermes dashboard proxies. Must be
 // registered before page routes.
@@ -361,7 +363,8 @@ const server = createServer(async (req, res) => {
 
   // Parse body for POST/PUT/DELETE. /claw, /hermes, and appendage proxies are
   // streamed straight to the upstream, so we must not consume the body here.
-  if (req.method !== 'GET' && req.method !== 'HEAD' && !url.startsWith('/claw') && !isHermesProxyUrl(url) && !isAppendageProxyUrl(url)) {
+  // /api/webhook needs the raw bytes intact for HMAC signature verification.
+  if (req.method !== 'GET' && req.method !== 'HEAD' && !url.startsWith('/claw') && !isHermesProxyUrl(url) && !isAppendageProxyUrl(url) && !url.startsWith('/api/webhook/')) {
     try {
       req.body = await parseBody(req);
     } catch {
