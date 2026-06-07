@@ -146,7 +146,7 @@ Returns every registered route, grouped by source file. Built automatically from
   "routes": [
     { "method": "GET", "path": "/api/health", "file": "routes/health.js", "auth": false },
     { "method": "POST", "path": "/api/auth/login", "file": "routes/auth.js", "auth": false },
-    { "method": "GET", "path": "/api/servers", "file": "routes/servers.js", "auth": true }
+    { "method": "GET", "path": "/api/scripts", "file": "routes/scripts.js", "auth": true }
   ],
   "websockets": [
     { "path": "/ws/agent", "file": "ws/agentHandler.js" },
@@ -208,7 +208,7 @@ What each file talks to outside of itself. Extracted by scanning for `fetch(`, `
 ```json
 {
   "external": [
-    { "file": "routes/servers.js", "target": "api.hetzner.cloud", "type": "http" },
+    { "file": "routes/projects.js", "target": "api.github.com", "type": "http" },
     { "file": "routes/scripts.js", "target": "managed servers", "type": "ssh" }
   ],
   "internal": [

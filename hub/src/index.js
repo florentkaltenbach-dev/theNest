@@ -16,7 +16,6 @@ import {
 } from './server.js';
 
 import { healthRoutes } from './routes/health.js';
-import { serverRoutes } from './routes/servers.js';
 import { authRoutes, loadTokens, saveTokens, hashToken, ensureJwtSecret } from './routes/auth.js';
 import { scriptRoutes } from './routes/scripts.js';
 import { secretRoutes } from './routes/secrets.js';
@@ -200,7 +199,6 @@ const api = router.withPrefix('/api');
 
 authRoutes(api, jwt);
 healthRoutes(api);
-serverRoutes(api);
 scriptRoutes(api);
 secretRoutes(api);
 appendageRoutes(api);
@@ -255,6 +253,7 @@ router.get('/icon-192.png', (req, res) => sendFile(res, join(STATIC_DIR, 'icon-1
 router.get('/icon-512.png', (req, res) => sendFile(res, join(STATIC_DIR, 'icon-512.png')));
 router.get('/manifest.webmanifest', (req, res) => sendFile(res, join(STATIC_DIR, 'manifest.webmanifest')));
 router.get('/sidebar.js', (req, res) => sendFile(res, join(STATIC_DIR, 'sidebar.js')));
+router.get('/hetzner.js', (req, res) => sendFile(res, join(STATIC_DIR, 'hetzner.js')));
 router.get('/vendor/xterm/xterm.js', (req, res) => sendFile(res, join(XTERM_DIR, 'lib/xterm.js')));
 router.get('/vendor/xterm/xterm.css', (req, res) => sendFile(res, join(XTERM_DIR, 'css/xterm.css')));
 

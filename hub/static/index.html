@@ -48,7 +48,9 @@
   <div id="activity" class="stat-row"><div class="placeholder">Loading…</div></div>
 </div>
 
-<script>
+<script type="module">
+import { listServers } from "/hetzner.js";
+
 const TOKEN_KEY = "nest_token";
 const t = localStorage.getItem(TOKEN_KEY);
 if (!t) location.href = "/login";
@@ -105,13 +107,13 @@ function renderActivity(d) {
 
 async function load() {
   const [serversRes, activityRes] = await Promise.allSettled([
-    api("/api/servers"),
+    listServers(),
     api("/api/observability/tokens?window=1440"),
   ]);
 
   const fleetEl = document.getElementById("fleet");
   if (serversRes.status === "fulfilled") {
-    const servers = serversRes.value.servers || [];
+    const servers = serversRes.value || [];
     fleetEl.innerHTML = renderFleet(servers);
     document.getElementById("lead").textContent = `${servers.length} server${servers.length === 1 ? "" : "s"} in fleet · ${new Date().toLocaleString()}`;
   } else {

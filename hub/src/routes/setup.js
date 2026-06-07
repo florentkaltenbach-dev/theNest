@@ -1,5 +1,6 @@
 // ── setup.js ──────────────────────────────────────────
-// First-run onboarding (provider token + git identity)
+// First-run onboarding (admin password + git identity).
+// The Hetzner provider token stays in the browser (E6), never here.
 // ──────────────────────────────────────────────────────
 import { existsSync } from "fs";
 import { readFile, writeFile } from "fs/promises";
@@ -29,7 +30,9 @@ export function setupRoutes(router) {
     sendJson(res, { needsSetup: !setup.completed, ...setup });
   });
 
-  // Save provider token during first-run onboarding only.
+  // Save the Nest admin credential during first-run onboarding only.
+  // The cloud provider token is NOT accepted here — the browser holds it and
+  // talks to the provider API directly (E6), so the hub never sees the token.
   // Once setup is complete, this public bootstrap endpoint must not be able to
   // rewrite credentials; authenticated changes belong in dedicated admin routes.
   router.post("/setup/complete", async (req, res) => {
@@ -38,9 +41,9 @@ export function setupRoutes(router) {
       return sendError(res, 409, "Setup already completed");
     }
 
-    const { hetznerToken, adminPassword, gitName, gitEmail } = req.body;
-    if (!hetznerToken || !adminPassword) {
-      return sendError(res, 400, "hetznerToken and adminPassword required");
+    const { adminPassword, gitName, gitEmail } = req.body;
+    if (!adminPassword) {
+      return sendError(res, 400, "adminPassword required");
     }
 
     // Write to config.env
@@ -52,7 +55,6 @@ export function setupRoutes(router) {
 
     // Update or append values
     const updates = {
-      HETZNER_API_TOKEN: hetznerToken,
       NEST_ADMIN_PASSWORD: adminPassword,
     };
     if (gitName) updates.GIT_USER_NAME = gitName;
@@ -70,7 +72,6 @@ export function setupRoutes(router) {
     await writeFile(configPath, content, "utf-8");
 
     // Update process env so hub picks it up immediately
-    process.env.HETZNER_API_TOKEN = hetznerToken;
     process.env.NEST_ADMIN_PASSWORD = adminPassword;
 
     // Configure git identity

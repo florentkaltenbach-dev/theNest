@@ -220,7 +220,9 @@ body {
 </head>
 <body>
 <main class="page" id="app"></main>
-<script>
+<script type="module">
+import { listServers } from "/hetzner.js";
+
 const TOKEN_KEY = "nest_token";
 const HISTORY_SIZE = 30;
 const app = document.getElementById("app");
@@ -232,26 +234,8 @@ function getToken() {
   return localStorage.getItem(TOKEN_KEY);
 }
 
-function clearToken() {
-  localStorage.removeItem(TOKEN_KEY);
-}
-
 function ensureAuth() {
   if (!getToken()) location.href = "/login";
-}
-
-async function api(path) {
-  const res = await fetch("/api" + path, {
-    headers: { Authorization: "Bearer " + getToken() }
-  });
-  if (res.status === 401) {
-    clearToken();
-    location.href = "/login";
-    throw new Error("Unauthorized");
-  }
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error || body.detail || ("API error " + res.status));
-  return body;
 }
 
 function esc(value) {
@@ -375,8 +359,7 @@ async function load() {
   ensureAuth();
   app.innerHTML = '<div class="center"><div class="spinner"></div><div>Loading servers…</div></div>';
   try {
-    const data = await api("/servers");
-    window.__servers = data.servers || [];
+    window.__servers = await listServers();
     render(window.__servers);
   } catch (error) {
     app.innerHTML = '<div class="center"><div class="error">' + esc(error.message || "Failed to load servers") + '</div><button class="btn primary" id="retry">Retry</button></div>';
