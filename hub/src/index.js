@@ -39,6 +39,7 @@ import { createTerminalHandler } from './ws/terminal.js';
 import { registerOpenClawProxy, handleOpenClawUpgrade } from './openclawProxy.js';
 import { registerHermesProxy, handleHermesUpgrade, isHermesProxyUrl } from './hermesProxy.js';
 import { scanNest, nestRoutes } from './nest.js';
+import { reconcileAutoTls } from './autotls.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const STATIC_DIR = join(__dirname, '../static');
@@ -132,7 +133,10 @@ const router = createRouter();
 
 // ── Public API routes ───────────────────────────────────
 
-const PUBLIC_PREFIXES = ['/api/auth/', '/api/setup/', '/api/health', '/api/roadmap', '/api/routes', '/api/direct-login'];
+// `/api/nest/health` is the self-audit summary only (status + convention checks),
+// same disclosure tier as the already-public `/api/health` and `/api/routes`. The
+// source-browsing `/api/nest/file|folder|graph` endpoints stay behind auth.
+const PUBLIC_PREFIXES = ['/api/auth/', '/api/setup/', '/api/health', '/api/nest/health', '/api/roadmap', '/api/routes', '/api/direct-login'];
 
 function isPublicRoute(url) {
   return PUBLIC_PREFIXES.some((p) => url.startsWith(p));
@@ -228,6 +232,17 @@ startSshDiscovery();
 // Alert watchdog. Tracks host + appendage state; emails ALERT_RECIPIENTS on
 // transition. First tick is silent so steady-state at boot doesn't spam.
 startAlertWatchdog();
+
+// Auto-TLS: reconcile the Caddy snippet from appendage route declarations before
+// the self-audit scans for staleness. Best-effort — a write failure must not stop
+// the hub from booting.
+try {
+  const tls = reconcileAutoTls();
+  if (tls.changed) console.log(`Auto-TLS: reconciled ${tls.sites.length} appendage site(s) → ${tls.path}`);
+  if (tls.rejected.length) console.warn(`Auto-TLS: rejected ${tls.rejected.length} unsafe declaration(s)`);
+} catch (e) {
+  console.warn('Auto-TLS reconcile failed:', e.message);
+}
 
 // Self-knowledge engine
 const nestState = await scanNest(NEST_ROOT, { pages });

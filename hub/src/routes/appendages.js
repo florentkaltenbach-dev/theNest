@@ -6,6 +6,7 @@ import { getSshDiscovery } from "../ssh-discovery.js";
 import { runSsh } from "../ssh-exec.js";
 import { sendJson, sendError } from '../server.js';
 import { loadAppendages, toLegacyCatalogEntry } from '../appendages.js';
+import { reconcileAutoTls } from '../autotls.js';
 
 /**
  * Snapshot of every host the hub knows about, regardless of source.
@@ -86,6 +87,18 @@ export function appendageRoutes(router) {
       ...getStatusFor(def, allHosts),
     }));
     sendJson(res, { appendages, invalid });
+  });
+
+  // Re-derive the Caddy auto-TLS snippet from current route declarations.
+  // Idempotent: returns changed:false when the managed block already matches.
+  router.post("/appendages/tls/reconcile", async (req, res) => {
+    if (req.user?.role !== "admin") return sendError(res, 403, "Admin only");
+    try {
+      const r = reconcileAutoTls();
+      sendJson(res, { changed: r.changed, path: r.path, sites: r.sites, rejected: r.rejected });
+    } catch (e) {
+      sendError(res, 500, `reconcile failed: ${e.message}`);
+    }
   });
 
   router.get("/appendages/catalog", async (req, res) => {

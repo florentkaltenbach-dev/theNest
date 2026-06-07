@@ -8,6 +8,7 @@ import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, resolve, relative, dirname, extname, sep } from 'node:path';
 import { execSync } from 'node:child_process';
 import { sendJson, sendError, parseQuery } from './server.js';
+import { checkAutoTls } from './autotls.js';
 
 // ── Service definitions ────────────────────────────────
 
@@ -288,6 +289,11 @@ function checkConventions(files, rootDir, pageList) {
   if (!lengthPass) failCount++;
   checks.push({ id: 'maxFileLength', pass: lengthPass, detail: lengthPass ? 'All files under 200 lines' : `Over limit: ${longFiles.map(([p, f]) => `${p} (${f.lines})`).join(', ')}` });
 
+  // 6. appendageAutoTls: declared appendage routes have current Caddy auto-TLS config
+  const tls = checkAutoTls();
+  if (!tls.pass) failCount++;
+  checks.push(tls);
+
   const total = checks.length;
   const status = failCount === 0 ? 'green' : failCount > total / 2 ? 'red' : 'yellow';
   return { status, checks };
@@ -509,7 +515,9 @@ export function nestRoutes(router, nestState, fullRouter, pages = []) {
 
   // 6. GET /nest/health/conventions
   router.get('/nest/health/conventions', (req, res) => {
-    sendJson(res, { conventions });
+    // Expose `status`/`checks` at top level (alongside `conventions`) so callers
+    // can read `.checks[]` directly without reaching through the wrapper.
+    sendJson(res, { conventions, status: conventions.status, checks: conventions.checks });
   }, 'hub/src/nest.js');
 
   // 7. GET /nest/wiring
