@@ -37,6 +37,7 @@ import { automationRoutes } from './routes/automation.js';
 import { energyhackRoutes } from './routes/energyhack.js';
 import { councilRoutes } from './routes/council.js';
 import { routingRoutes } from './routes/routing.js';
+import { keyRoutes } from './routes/keys.js';
 import { startSshDiscovery } from './ssh-discovery.js';
 import { startAlertWatchdog } from './alerts.js';
 import { handleAgentWs, handleClientWs } from './ws/agentHandler.js';
@@ -144,7 +145,9 @@ const router = createRouter();
 
 // /api/kanban must NEVER be listed here: the kanban service has no auth of its
 // own — the authMiddleware in front of this proxy is its entire access control.
-const PUBLIC_PREFIXES = ['/api/auth/', '/api/setup/', '/api/health', '/api/nest/health', '/api/roadmap', '/api/routes', '/api/direct-login'];
+// Agent public keys and the conventions self-audit expose no secrets, so the
+// vanilla client (and ops curls) can read them without a token.
+const PUBLIC_PREFIXES = ['/api/auth/', '/api/setup/', '/api/health', '/api/nest/health', '/api/roadmap', '/api/routes', '/api/direct-login', '/api/nest/keys', '/api/nest/health/conventions'];
 
 function isPublicRoute(url) {
   return PUBLIC_PREFIXES.some((p) => url.startsWith(p));
@@ -241,6 +244,7 @@ energyhackRoutes(api);
 councilRoutes(api);
 routingRoutes(api);
 kanbanRoutes(api);
+keyRoutes(api);
 
 // Authenticated OpenClaw WebChat and Hermes dashboard proxies. Must be
 // registered before page routes.

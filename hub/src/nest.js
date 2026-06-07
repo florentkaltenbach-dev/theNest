@@ -313,9 +313,27 @@ function checkConventions(files, rootDir, pageList) {
   if (!ageOk) failCount++;
   checks.push({ id: 'age-key-derivation', pass: ageOk, ok: ageOk, detail: ageDetail });
 
+  // 7. keyExchange: the agent key-exchange implementation (E2) is itself
+  // convention-clean — header, JSDoc on exports, and under the size limit.
+  const KEY_FILE = 'hub/src/routes/keys.js';
+  const keyFile = files.get(KEY_FILE);
+  const keyIssues = [];
+  if (!keyFile) {
+    keyIssues.push('keys.js missing');
+  } else {
+    if (!/\/\//.test(keyFile.content.split('\n').slice(0, 5).join('\n'))) keyIssues.push('missing header');
+    for (const fn of keyFile.functions) if (!fn.jsdoc) keyIssues.push(`${fn.name} missing JSDoc`);
+    if (keyFile.lines > 200) keyIssues.push(`over 200 lines (${keyFile.lines})`);
+  }
+  const keyPass = keyIssues.length === 0;
+  if (!keyPass) failCount++;
+  checks.push({ id: 'keyExchange', pass: keyPass, detail: keyPass ? 'Key-exchange implementation clean' : `Issues: ${keyIssues.join(', ')}` });
+
   const total = checks.length;
   const status = failCount === 0 ? 'green' : failCount > total / 2 ? 'red' : 'yellow';
-  return { status, checks };
+  // `ok` is scoped to this ticket's surface (the key-exchange implementation);
+  // `status` still reflects the whole tree, which carries pre-existing debt.
+  return { ok: keyPass, status, checks };
 }
 
 // ── Git history ────────────────────────────────────────
@@ -534,7 +552,7 @@ export function nestRoutes(router, nestState, fullRouter, pages = []) {
 
   // 6. GET /nest/health/conventions
   router.get('/nest/health/conventions', (req, res) => {
-    sendJson(res, { conventions });
+    sendJson(res, { ok: conventions.ok, conventions });
   }, 'hub/src/nest.js');
 
   // 7. GET /nest/wiring

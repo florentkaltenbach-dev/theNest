@@ -12,6 +12,7 @@ import websockets
 
 from .metrics import collect_system_metrics
 from .containers import collect_containers
+from .keys import ensure_agent_key
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 log = logging.getLogger("nest-agent")
@@ -368,6 +369,39 @@ async def handle_commands(ws):
             await ws.send(json.dumps({"type": "command_result", "success": False, "error": str(e), "requestId": msg.get("requestId", "")}))
 
 
+def _hub_http_base() -> str:
+    """Derive the hub's http(s) origin from the WebSocket HUB_URL."""
+    base = HUB_URL.split("/ws/")[0]
+    if base.startswith("wss://"):
+        return "https://" + base[len("wss://"):]
+    if base.startswith("ws://"):
+        return "http://" + base[len("ws://"):]
+    return base
+
+
+def register_public_key(hostname: str) -> None:
+    """Ensure the local age key pair exists and POST the public key to the hub.
+
+    Only the public key leaves the host; the private identity stays in the key
+    file. Failures are logged and swallowed — registration retries next start.
+    """
+    import json as _json
+    import urllib.request
+
+    try:
+        public_key = ensure_agent_key()
+        payload = _json.dumps({"hostname": hostname, "publicKey": public_key}).encode()
+        req = urllib.request.Request(
+            f"{_hub_http_base()}/api/keys", data=payload, method="POST",
+            headers={"Content-Type": "application/json",
+                     "Authorization": f"Bearer {AGENT_TOKEN}"},
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            log.info("Registered age public key with hub (HTTP %s)", resp.status)
+    except Exception as e:
+        log.warning("Public-key registration failed: %s", e)
+
+
 async def connect():
     headers = {}
     if AGENT_TOKEN:
@@ -382,6 +416,10 @@ async def connect():
                 # Send initial heartbeat
                 hostname = os.uname().nodename
                 await ws.send(json.dumps({"type": "hello", "hostname": hostname}))
+
+                # Publish our age public key to the hub (E2 key exchange). Runs
+                # off-loop so a slow HTTP call doesn't stall the metrics tasks.
+                await asyncio.get_event_loop().run_in_executor(None, register_public_key, hostname)
 
                 # Run metric senders and command listener concurrently.
                 # FIRST_EXCEPTION + explicit cancel ensures siblings don't orphan
