@@ -371,6 +371,27 @@ function checkConventions(files, rootDir, pageList) {
       : `present=${present} serviceWorker=${swPresent} routeSafe=${routeSafe} noHardcodedKey=${noHardcodedKey}`,
   });
 
+  // dynamicCaddyRouting: admin-API route client + endpoints wired, and the
+  //    admin base URL supplied outside source code (env var).
+  const caddyClient = files.has('hub/src/caddy.js');
+  const caddyRoute = files.has('hub/src/routes/caddy.js');
+  const adminConfigured = Boolean(process.env.CADDY_ADMIN_URL);
+  const caddyPass = caddyClient && caddyRoute && adminConfigured;
+  if (!caddyPass) failCount++;
+  const caddyMissing = [
+    caddyClient ? null : 'hub/src/caddy.js missing',
+    caddyRoute ? null : 'hub/src/routes/caddy.js missing',
+    adminConfigured ? null : 'CADDY_ADMIN_URL not configured',
+  ].filter(Boolean);
+  checks.push({
+    id: 'dynamicCaddyRouting',
+    name: 'Dynamic Caddy routing',
+    pass: caddyPass,
+    detail: caddyPass
+      ? 'Caddy admin API route client wired and CADDY_ADMIN_URL configured'
+      : `Dynamic Caddy routing not fully set up: ${caddyMissing.join(', ')}`,
+  });
+
   const total = checks.length;
   const status = failCount === 0 ? 'green' : failCount > total / 2 ? 'red' : 'yellow';
   // `ok` is scoped to this ticket's surface (the key-exchange implementation);

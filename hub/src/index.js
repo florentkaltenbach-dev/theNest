@@ -40,6 +40,7 @@ import { energyhackRoutes } from './routes/energyhack.js';
 import { councilRoutes } from './routes/council.js';
 import { routingRoutes } from './routes/routing.js';
 import { keyRoutes } from './routes/keys.js';
+import { caddyRoutes } from './routes/caddy.js';
 import { startSshDiscovery } from './ssh-discovery.js';
 import { startAlertWatchdog } from './alerts.js';
 import { handleAgentWs, handleClientWs } from './ws/agentHandler.js';
@@ -249,6 +250,7 @@ councilRoutes(api);
 routingRoutes(api);
 kanbanRoutes(api);
 keyRoutes(api);
+caddyRoutes(api);
 
 // Authenticated OpenClaw WebChat and Hermes dashboard proxies. Must be
 // registered before page routes.
