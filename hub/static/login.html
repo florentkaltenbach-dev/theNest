@@ -17,8 +17,12 @@ input { width: 100%; padding: 14px 16px; border: 1px solid var(--line); border-r
 input:focus { border-color: var(--accent-2); box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
 button { width: 100%; border: 0; border-radius: 10px; padding: 14px; font: inherit; font-weight: 700; cursor: pointer; background: var(--accent); color: #fff; }
 button[disabled] { opacity: .55; cursor: default; }
+.ghost { background: #fff; color: var(--accent); border: 1px solid var(--line); margin-top: 10px; }
+.divider { display: flex; align-items: center; gap: 10px; color: #9aa3b2; font-size: 12px; margin: 16px 0 6px; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .status { min-height: 20px; margin: 10px 0 0; font-size: 13px; text-align: center; }
 .error { color: var(--error); }
+.ok { color: #166534; }
 </style>
 </head>
 <body>
@@ -27,6 +31,8 @@ button[disabled] { opacity: .55; cursor: default; }
   <input id="name" type="text" placeholder="Name" autofocus>
   <input id="password" type="password" placeholder="Password">
   <button id="go">Sign in</button>
+  <div class="divider">or</div>
+  <button id="passkey" class="ghost" type="button">Unlock with passkey</button>
   <div class="status" id="st"></div>
 </main>
 <script>
@@ -36,6 +42,42 @@ const next=(nextParam.startsWith("/")&&!nextParam.startsWith("//"))?nextParam:"/
 if(localStorage.getItem("nest_token"))fetch("/api/auth/me",{headers:{Authorization:"Bearer "+localStorage.getItem("nest_token")}}).then(r=>{if(r.ok)location.href=next}).catch(()=>{});
 async function login(){const name=n.value.trim(),pw=p.value.trim();if(!name||!pw){st.textContent="Enter name and password.";st.className="status error";return}btn.disabled=true;st.textContent="";try{const r=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,password:pw})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Login failed");localStorage.setItem("nest_token",d.token);location.href=next}catch(e){st.textContent=e.message;st.className="status error";btn.disabled=false}}
 btn.onclick=login;p.onkeydown=n.onkeydown=e=>{if(e.key==="Enter")login()};
+
+// ── Passkey (WebAuthn) unlock — additive; password sign-in remains the recovery path ──
+const pkBtn=document.getElementById("passkey");
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const unb64=s=>{s=s.replace(/-/g,"+").replace(/_/g,"/");const pad=s.length%4;if(pad)s+="=".repeat(4-pad);return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+function setStatus(msg,ok){st.textContent=msg;st.className="status"+(ok?" ok":" error");}
+async function passkeyUnlock(){
+  if(!window.PublicKeyCredential||!navigator.credentials){setStatus("Passkeys aren't supported on this browser — sign in with your password.");return}
+  pkBtn.disabled=true;setStatus("");
+  try{
+    const optRes=await fetch("/api/auth/webauthn/authenticate/options",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:n.value.trim()||undefined})});
+    const opt=await optRes.json().catch(()=>({}));
+    if(!optRes.ok)throw new Error(opt.error||"Could not start passkey unlock");
+    let assertion;
+    try{
+      assertion=await navigator.credentials.get({publicKey:{
+        challenge:unb64(opt.challenge),rpId:opt.rpId,timeout:opt.timeout||60000,
+        userVerification:opt.userVerification||"preferred",
+        allowCredentials:(opt.allowCredentials||[]).map(c=>({type:"public-key",id:unb64(c.id),transports:c.transports}))
+      }});
+    }catch(err){
+      if(err.name==="NotAllowedError")setStatus("Passkey unlock cancelled or timed out.");
+      else setStatus("Passkey unavailable — sign in with your password.");
+      pkBtn.disabled=false;return;
+    }
+    const r=assertion.response;
+    const verifyRes=await fetch("/api/auth/webauthn/authenticate/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      challenge:opt.challenge,credentialId:b64(assertion.rawId),
+      authenticatorData:b64(r.authenticatorData),clientDataJSON:b64(r.clientDataJSON),signature:b64(r.signature)
+    })});
+    const d=await verifyRes.json().catch(()=>({}));
+    if(!verifyRes.ok)throw new Error(d.error||"Passkey verification failed");
+    setStatus("Unlocked.",true);localStorage.setItem("nest_token",d.token);location.href=next;
+  }catch(e){setStatus(e.message);pkBtn.disabled=false;}
+}
+pkBtn.onclick=passkeyUnlock;
 </script>
 </body>
 </html>

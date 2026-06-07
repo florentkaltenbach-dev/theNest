@@ -18,6 +18,7 @@ import {
 import { healthRoutes } from './routes/health.js';
 import { serverRoutes } from './routes/servers.js';
 import { authRoutes, loadTokens, saveTokens, hashToken, ensureJwtSecret } from './routes/auth.js';
+import { webauthnRoutes } from './routes/webauthn.js';
 import { scriptRoutes } from './routes/scripts.js';
 import { secretRoutes } from './routes/secrets.js';
 import { appendageRoutes } from './routes/appendages.js';
@@ -132,7 +133,7 @@ const router = createRouter();
 
 // ── Public API routes ───────────────────────────────────
 
-const PUBLIC_PREFIXES = ['/api/auth/', '/api/setup/', '/api/health', '/api/roadmap', '/api/routes', '/api/direct-login'];
+const PUBLIC_PREFIXES = ['/api/auth/', '/api/setup/', '/api/health', '/api/nest/health/conventions', '/api/roadmap', '/api/routes', '/api/direct-login'];
 
 function isPublicRoute(url) {
   return PUBLIC_PREFIXES.some((p) => url.startsWith(p));
@@ -199,6 +200,7 @@ async function authMiddleware(req, res) {
 const api = router.withPrefix('/api');
 
 authRoutes(api, jwt);
+webauthnRoutes(api, jwt);
 healthRoutes(api);
 serverRoutes(api);
 scriptRoutes(api);

@@ -18,4 +18,5 @@ hub/dist/
 !hub/static/icon-512.png
 
 tokens.json
+webauthn.json
 state/linear.json
