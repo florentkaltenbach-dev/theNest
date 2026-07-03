@@ -265,12 +265,19 @@ pw.onkeydown=nm.onkeydown=e=>{if(e.key==="Enter")go.click()};
     sendJson(res, { success: true });
   });
 
-  // Create API token (admin only)
+  // Create API token (admin only). Optional scopes: array of /api/ URL
+  // prefixes the token may call (e.g. ["/api/kanban/"]). A scoped token gets
+  // role "user" — it can never pass requireAdmin — and authMiddleware rejects
+  // any /api call outside its prefixes with 403. No scopes = legacy admin token.
   router.post('/auth/tokens', async (req, res) => {
     if (!requireAdmin(req, res)) return;
 
-    const { name } = req.body || {};
+    const { name, scopes } = req.body || {};
     if (!name) return sendError(res, 400, 'name required');
+    if (scopes !== undefined && (!Array.isArray(scopes) || scopes.length === 0
+        || scopes.some((s) => typeof s !== 'string' || !s.startsWith('/api/')))) {
+      return sendError(res, 400, 'scopes must be a non-empty array of "/api/..." prefixes');
+    }
 
     const rawToken = `nest_${randomBytes(32).toString('hex')}`;
     const id = `tok-${randomBytes(4).toString('hex')}`;
@@ -280,12 +287,13 @@ pw.onkeydown=nm.onkeydown=e=>{if(e.key==="Enter")go.click()};
       id,
       name,
       tokenHash: hashToken(rawToken),
-      role: 'admin',
+      role: scopes ? 'user' : 'admin',
+      ...(scopes ? { scopes } : {}),
       createdAt: Date.now(),
     });
     await saveTokens(tokens);
 
-    sendJson(res, { id, name, token: rawToken });
+    sendJson(res, { id, name, ...(scopes ? { scopes } : {}), token: rawToken });
   });
 
   // List API tokens (admin only)

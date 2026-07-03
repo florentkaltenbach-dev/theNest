@@ -167,6 +167,7 @@ async function tryAuth(req, token) {
   const matched = tokens.find((t) => t.tokenHash === th);
   if (matched) {
     req.user = { id: matched.id, role: matched.role, name: matched.name };
+    if (matched.scopes) req.user.scopes = matched.scopes;
     matched.lastUsed = Date.now();
     saveTokens(tokens).catch(() => {});
     return true;
@@ -196,7 +197,14 @@ async function authMiddleware(req, res) {
   if (isPublicRoute(url)) return true;
 
   // Protected routes — require auth
-  if (req.user) return true;
+  if (req.user) {
+    // Scoped API tokens may only call their own /api prefixes.
+    if (req.user.scopes && !req.user.scopes.some((p) => url.startsWith(p))) {
+      sendError(res, 403, 'Token not scoped for this route');
+      return false;
+    }
+    return true;
+  }
 
   sendError(res, 401, 'Unauthorized');
   return false;
