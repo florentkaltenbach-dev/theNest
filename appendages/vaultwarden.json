@@ -1,0 +1,22 @@
+{
+  "name": "vaultwarden",
+  "version": "0.1.0",
+  "description": "Bitwarden-compatible password manager. Reached at vault.kaltenbach.dev via kaltenbach nginx over wg0. Signups closed; account via /admin invite. ADMIN_TOKEN from config.env.",
+  "category": "service",
+  "requirements": {
+    "min_ram_mb": 256,
+    "min_cpu_cores": 0.25,
+    "min_disk_mb": 512
+  },
+  "container": {
+    "image": "vaultwarden/server:1.36.0",
+    "ports": ["8083:80"],
+    "volumes": ["vaultwarden-data:/data"],
+    "env": {
+      "DOMAIN": "https://vault.kaltenbach.dev",
+      "SIGNUPS_ALLOWED": "false",
+      "INVITATIONS_ALLOWED": "true"
+    },
+    "env_from_secrets": ["ADMIN_TOKEN"]
+  }
+}

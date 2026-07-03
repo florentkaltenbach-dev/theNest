@@ -19,6 +19,7 @@
       "/opt/nest/setup.json:/data/nest-setup.json:ro",
       "/opt/nest/data/canvas.json:/data/canvas.json:ro",
       "/opt/nest/data/kanban:/data/kanban:ro",
+      "vaultwarden-data:/data/vaultwarden:ro",
       "/opt/nest/data/website/public:/data/website-public:ro",
       "/home/claude/.openclaw:/data/openclaw:ro",
       "/etc/caddy/Caddyfile:/data/Caddyfile:ro",
