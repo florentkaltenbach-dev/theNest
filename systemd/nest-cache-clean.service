@@ -1,0 +1,6 @@
+[Unit]
+Description=Nest cache hygiene (npm/uv/pip/apt/journal/docker-dangling)
+
+[Service]
+Type=oneshot
+ExecStart=/opt/nest/scripts/nest-cache-clean.sh
