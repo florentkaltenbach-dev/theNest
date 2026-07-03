@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nest — Kanban</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<style>
+  /* Light palette matches server.html/observability.html; dark matches tasks.html.
+     Follows system prefers-color-scheme — no toggle, no persistence. */
+  :root{
+    --bg:#f5f5f5; --fg:#1a1a2e; --muted:#6b7280;
+    --card-bg:#fff; --col-bg:#ececf1; --border:#e5e7eb; --border-soft:#f0f0f0;
+    --accent:#1a1a2e; --accent-fg:#fff; --link:#2a5db0;
+    --chip-tag-bg:#e0ecff; --chip-tag-fg:#1d4ed8;
+    --chip-due-bg:#fef3c7; --chip-due-fg:#92400e;
+    --chip-over-bg:#fee2e2; --chip-over-fg:#b91c1c;
+    --err-bg:#fee; --err-border:#fcc; --err-fg:#b91c1c;
+    --btn-bg:#fff; --btn-border:#d1d5db;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#1a1a2e; --fg:#fff; --muted:#999;
+      --card-bg:#22223a; --col-bg:#16162a; --border:#2a2a4a; --border-soft:#2a2a4a;
+      --accent:#2a2a4a; --accent-fg:#7eb8ff; --link:#7eb8ff;
+      --chip-tag-bg:#1e3a5f; --chip-tag-fg:#7eb8ff;
+      --chip-due-bg:#4a3a10; --chip-due-fg:#fbbf24;
+      --chip-over-bg:#4a1a1a; --chip-over-fg:#f87171;
+      --err-bg:#3a1a1a; --err-border:#7f1d1d; --err-fg:#f87171;
+      --btn-bg:#22223a; --btn-border:#2a2a4a;
+    }
+  }
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif}
+  .page{max-width:1200px;margin:0 auto;padding:16px}
+  h1{margin:8px 0 12px 0}
+  .meta{color:var(--muted);font-size:12px;margin:0 0 12px 0}
+  #banner{display:none;align-items:center;gap:10px;background:var(--err-bg);border:1px solid var(--err-border);color:var(--err-fg);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-weight:600}
+  #banner.show{display:flex}
+  #banner button{margin-left:auto;border:0;background:none;color:inherit;font:inherit;font-weight:700;cursor:pointer;padding:2px 6px}
+  /* Board: flex row, horizontal scroll on narrow screens */
+  .board{display:flex;gap:12px;align-items:flex-start;overflow-x:auto;padding-bottom:16px;-webkit-overflow-scrolling:touch}
+  .col{flex:0 0 300px;max-width:88vw;background:var(--col-bg);border:1px solid var(--border);border-radius:12px;padding:10px}
+  .col h2{margin:2px 4px 10px 4px;font-size:13px;text-transform:uppercase;letter-spacing:0.5px;color:var(--muted);display:flex;justify-content:space-between;align-items:baseline}
+  .col h2 .count{font-weight:400}
+  .kcard{background:var(--card-bg);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px}
+  .kcard .main{display:flex;gap:8px;align-items:flex-start}
+  .kcard input[type=checkbox]{margin-top:3px;flex:none;width:16px;height:16px;accent-color:var(--link);cursor:pointer}
+  .kcard .text{flex:1;min-width:0;overflow-wrap:break-word}
+  .kcard.done .text{text-decoration:line-through;color:var(--muted)}
+  .chip{display:inline-block;padding:0 6px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap}
+  .chip.tag{background:var(--chip-tag-bg);color:var(--chip-tag-fg)}
+  .chip.due{background:var(--chip-due-bg);color:var(--chip-due-fg)}
+  .chip.due.overdue{background:var(--chip-over-bg);color:var(--chip-over-fg)}
+  .moves{flex:none;display:flex;gap:4px}
+  .moves button{border:1px solid var(--btn-border);background:var(--btn-bg);color:var(--fg);border-radius:6px;font:inherit;font-weight:700;width:28px;height:28px;line-height:1;cursor:pointer}
+  .moves button:disabled{opacity:0.3;cursor:default}
+  .subs{margin:6px 0 0 24px;padding:0;list-style:none;color:var(--muted);font-size:12px}
+  .subs li{margin-top:2px;overflow-wrap:break-word}
+  .subs li.checked{text-decoration:line-through}
+  .add{display:flex;gap:6px;margin-top:4px}
+  .add input{flex:1;min-width:0;font:inherit;padding:8px 10px;border:1px solid var(--btn-border);border-radius:8px;background:var(--card-bg);color:var(--fg)}
+  .add button{border:0;border-radius:8px;padding:8px 12px;background:var(--accent);color:var(--accent-fg);font:inherit;font-weight:700;cursor:pointer}
+  .empty{color:var(--muted);font-size:12px;font-style:italic;padding:4px;margin-bottom:8px}
+  #app.loading{color:var(--muted)}
+</style>
+<script src="/sidebar.js"></script>
+</head>
+<body>
+<div class="page">
+  <h1>Kanban</h1>
+  <p class="meta">Move cards with the arrows — no drag-and-drop, by design.</p>
+  <div id="banner"><span id="bannerMsg"></span><button id="bannerClose" aria-label="Dismiss">&times;</button></div>
+  <div id="app" class="loading">Loading…</div>
+</div>
+<script>
+const t = localStorage.getItem("nest_token");
+if (!t) location.href = "/login";
+
+const app = document.getElementById("app");
+const banner = document.getElementById("banner");
+const esc = s => String(s ?? "").replace(/[&<>"]/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
+
+let board = null;   // last fetched board JSON
+let busy = false;   // one mutation in flight at a time
+
+function showError(msg) {
+  document.getElementById("bannerMsg").textContent = msg;
+  banner.classList.add("show");
+}
+document.getElementById("bannerClose").onclick = () => banner.classList.remove("show");
+
+// Shared fetch wrapper: bearer token + cookie both ride along, like the other pages.
+async function api(path, opts = {}) {
+  const headers = { ...(opts.headers || {}), Authorization: "Bearer " + t };
+  if (opts.body) headers["Content-Type"] = "application/json";
+  const r = await fetch("/api" + path, { credentials: "same-origin", ...opts, headers });
+  if (r.status === 401) { localStorage.removeItem("nest_token"); location.href = "/login"; throw new Error("Unauthorized"); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    if (r.status === 503) throw new Error(d.error || "kanban service down");
+    throw new Error(d.error || d.detail || ("API error " + r.status));
+  }
+  return d;
+}
+
+// Highlight #tags and @{YYYY-MM-DD} due chips inside already-escaped text.
+// Order matters: due first (its markup contains no '#'), then tags.
+function renderText(text) {
+  const today = new Date().toISOString().slice(0, 10);
+  let h = esc(text);
+  h = h.replace(/@\{(\d{4}-\d{2}-\d{2})\}/g, (_, d) =>
+    '<span class="chip due' + (d < today ? " overdue" : "") + '">@' + d + '</span>');
+  h = h.replace(/(^|\s)(#[A-Za-z0-9_\/-]+)/g, '$1<span class="chip tag">$2</span>');
+  return h;
+}
+
+// Subtask lines are raw markdown checkbox lines (tab-indented); render read-only.
+function renderSub(line) {
+  const m = line.match(/^\s*- \[( |x|X)\] (.*)$/);
+  if (!m) return '<li>' + esc(line.trim()) + '</li>';
+  const checked = m[1].toLowerCase() === "x";
+  return '<li class="' + (checked ? "checked" : "") + '">' +
+    (checked ? "&#9745; " : "&#9744; ") + renderText(m[2]) + '</li>';
+}
+
+function renderCard(card, colIdx, cardIdx, lastCol) {
+  const subs = (card.subtaskLines || []).filter(l => l.trim() !== "");
+  // Cards without a block id can't be addressed by the API — render them read-only.
+  const noId = !card.id;
+  return '<div class="kcard' + (card.done ? " done" : "") + '">' +
+    '<div class="main">' +
+      '<input type="checkbox"' + (card.done ? " checked" : "") + (noId ? " disabled" : "") +
+        ' data-toggle data-col="' + colIdx + '" data-card="' + cardIdx + '">' +
+      '<div class="text">' + renderText(card.text) + '</div>' +
+      '<div class="moves">' +
+        '<button data-move="-1" data-col="' + colIdx + '" data-card="' + cardIdx + '"' +
+          (colIdx === 0 || noId ? " disabled" : "") + ' aria-label="Move left">&larr;</button>' +
+        '<button data-move="1" data-col="' + colIdx + '" data-card="' + cardIdx + '"' +
+          (colIdx === lastCol || noId ? " disabled" : "") + ' aria-label="Move right">&rarr;</button>' +
+      '</div>' +
+    '</div>' +
+    (subs.length ? '<ul class="subs">' + subs.map(renderSub).join("") + '</ul>' : '') +
+  '</div>';
+}
+
+function render() {
+  const cols = board.columns || [];
+  const lastCol = cols.length - 1;
+  app.classList.remove("loading");
+  app.innerHTML = '<div class="board">' + cols.map((col, ci) =>
+    '<div class="col"><h2>' + esc(col.name) +
+      '<span class="count">' + (col.cards || []).length + '</span></h2>' +
+    ((col.cards || []).map((card, xi) => renderCard(card, ci, xi, lastCol)).join("") ||
+      '<div class="empty">No cards</div>') +
+    '<form class="add" data-add data-col="' + ci + '">' +
+      '<input type="text" placeholder="Add card&hellip;" maxlength="500" required>' +
+      '<button type="submit">Add</button></form>' +
+    '</div>').join("") + '</div>';
+}
+
+async function load() {
+  try {
+    board = await api("/kanban/board");
+    render();
+  } catch (e) {
+    if (!board) app.textContent = "";
+    showError(e.message || "Failed to load board");
+  }
+}
+
+// One mutation at a time; always re-fetch afterwards so the UI reflects the file.
+async function mutate(fn) {
+  if (busy) return;
+  busy = true;
+  try {
+    await fn();
+    banner.classList.remove("show");
+  } catch (e) {
+    showError(e.message || "Mutation failed");
+  } finally {
+    busy = false;
+    await load();
+  }
+}
+
+app.addEventListener("change", ev => {
+  const cb = ev.target.closest("[data-toggle]");
+  if (!cb) return;
+  const card = board.columns[+cb.dataset.col].cards[+cb.dataset.card];
+  mutate(() => api("/kanban/cards/" + encodeURIComponent(card.id), {
+    method: "PATCH", body: JSON.stringify({ done: cb.checked })
+  }));
+});
+
+app.addEventListener("click", ev => {
+  const btn = ev.target.closest("[data-move]");
+  if (!btn || btn.disabled) return;
+  const ci = +btn.dataset.col;
+  const target = board.columns[ci + (+btn.dataset.move)];
+  if (!target) return;
+  const card = board.columns[ci].cards[+btn.dataset.card];
+  mutate(() => api("/kanban/cards/" + encodeURIComponent(card.id), {
+    method: "PATCH", body: JSON.stringify({ column: target.name })
+  }));
+});
+
+app.addEventListener("submit", ev => {
+  const form = ev.target.closest("[data-add]");
+  if (!form) return;
+  ev.preventDefault();
+  const input = form.querySelector("input");
+  const text = input.value.trim();
+  if (!text) return;
+  const column = board.columns[+form.dataset.col].name;
+  mutate(() => api("/kanban/cards", {
+    method: "POST", body: JSON.stringify({ column, text })
+  }));
+});
+
+load();
+</script>
+</body>
+</html>

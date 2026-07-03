@@ -75,6 +75,7 @@ export function createRouter() {
       post:   (p, h, s) => add('POST', prefix + p, h, s),
       put:    (p, h, s) => add('PUT', prefix + p, h, s),
       delete: (p, h, s) => add('DELETE', prefix + p, h, s),
+      all:    (p, h, s) => add('ALL', prefix + p, h, s),
     };
   }
 

@@ -41,6 +41,7 @@ import { startAlertWatchdog } from './alerts.js';
 import { handleAgentWs, handleClientWs } from './ws/agentHandler.js';
 import { createTerminalHandler } from './ws/terminal.js';
 import { registerOpenClawProxy, handleOpenClawUpgrade } from './openclawProxy.js';
+import { kanbanRoutes } from './routes/kanban.js';
 import { registerHermesProxy, handleHermesUpgrade, isHermesProxyUrl } from './hermesProxy.js';
 import { watchAppendages, handleAppendageHttp, handleAppendageUpgrade, isAppendageProxyUrl } from './appendageProxy.js';
 import { scanNest, nestRoutes } from './nest.js';
@@ -137,6 +138,8 @@ const router = createRouter();
 
 // ── Public API routes ───────────────────────────────────
 
+// /api/kanban must NEVER be listed here: the kanban service has no auth of its
+// own — the authMiddleware in front of this proxy is its entire access control.
 const PUBLIC_PREFIXES = ['/api/auth/', '/api/setup/', '/api/health', '/api/roadmap', '/api/routes', '/api/direct-login'];
 
 function isPublicRoute(url) {
@@ -224,6 +227,7 @@ mailRoutes(api);
 automationRoutes(api);
 energyhackRoutes(api);
 councilRoutes(api);
+kanbanRoutes(api);
 
 // Authenticated OpenClaw WebChat and Hermes dashboard proxies. Must be
 // registered before page routes.

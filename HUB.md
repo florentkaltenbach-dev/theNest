@@ -47,6 +47,7 @@ The `Topic` column groups pages for the unifying address sidebar. Pages with top
 | `/tokens` | `tokens.html` | Tokens | Configure | yes |
 | `/secrets` | `secrets.html` | Secrets | Configure | yes |
 | `/roadmap` | `roadmap.html` | Roadmap | Plan | yes |
+| `/kanban` | `kanban.html` | Kanban | Plan | yes |
 | `/server` | `server.html` | Server Detail | — | yes |
 | `/login` | `login.html` | Login | — | no |
 | `/invite` | `invite.html` | Invite | — | no |
