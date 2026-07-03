@@ -112,6 +112,18 @@ function findCard(board, id) {
   throw new Error(`unknown card id: ${id}`);
 }
 
+/** Pop trailing blank separator lines off a line array. @param {string[]} lines */
+function takeTrailingBlanks(lines) {
+  const blanks = [];
+  while (lines.length && lines.at(-1).trim() === '') blanks.unshift(lines.pop());
+  return blanks;
+}
+
+/** Push blanks onto dest unless it already ends in a blank (avoid doubling gaps). @param {string[]} dest @param {string[]} blanks */
+function giveBackBlanks(dest, blanks) {
+  if (blanks.length && !(dest.length && dest.at(-1).trim() === '')) dest.push(...blanks);
+}
+
 /** Append a card to a column; returns the created card. @param {Object} board @param {string} column @param {string} text */
 export function addCard(board, column, text) {
   const col = findColumn(board, column);
@@ -119,18 +131,21 @@ export function addCard(board, column, text) {
   const card = parseCardLine(`- [ ] ${text} ^${newId(ids)}`);
   const prev = col.cards.at(-1);
   // take over the previous card's trailing blank separator so the new card lands inside the column gap
-  if (prev) while (prev.subtaskLines.length && prev.subtaskLines.at(-1).trim() === '')
-    card.subtaskLines.unshift(prev.subtaskLines.pop());
+  if (prev) card.subtaskLines = takeTrailingBlanks(prev.subtaskLines);
   col.cards.push(card);
   return card;
 }
 
-/** Move a card (subtaskLines travel with it). @param {Object} board @param {string} id @param {string} column @param {number} [position] */
+/** Move a card; real subtaskLines travel with it, blank separator lines stay at the gaps. @param {Object} board @param {string} id @param {string} column @param {number} [position] */
 export function moveCard(board, id, column, position) {
   const { col: from, index, card } = findCard(board, id);
   const to = findColumn(board, column);
   from.cards.splice(index, 1);
+  giveBackBlanks(index > 0 ? from.cards[index - 1].subtaskLines : from.otherLines,
+    takeTrailingBlanks(card.subtaskLines));
   const pos = Math.max(0, Math.min(position ?? to.cards.length, to.cards.length));
+  if (pos === to.cards.length && to.cards.length > 0)
+    card.subtaskLines.push(...takeTrailingBlanks(to.cards.at(-1).subtaskLines));
   to.cards.splice(pos, 0, card);
   return card;
 }
@@ -149,5 +164,8 @@ export function editCard(board, id, { text, done } = {}) {
 export function deleteCard(board, id) {
   const { col, index, card } = findCard(board, id);
   col.cards.splice(index, 1);
+  // hand trailing blank separator lines back to the previous card / column so the gap survives
+  giveBackBlanks(index > 0 ? col.cards[index - 1].subtaskLines : col.otherLines,
+    takeTrailingBlanks(card.subtaskLines));
   return card;
 }

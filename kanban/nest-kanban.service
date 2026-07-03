@@ -1,0 +1,22 @@
+[Unit]
+Description=Nest Kanban
+After=network-online.target
+
+[Service]
+Type=simple
+User=claude
+Group=claude
+WorkingDirectory=/opt/nest/kanban
+ExecStart=/usr/bin/node /opt/nest/kanban/server.js
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/opt/nest/data/kanban
+MemoryMax=64M
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
