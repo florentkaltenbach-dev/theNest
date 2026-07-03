@@ -15,8 +15,14 @@
     "env": {
       "DOMAIN": "https://vault.kaltenbach.dev",
       "SIGNUPS_ALLOWED": "false",
-      "INVITATIONS_ALLOWED": "true"
+      "INVITATIONS_ALLOWED": "true",
+      "SMTP_HOST": "mail.kaltenbach.dev",
+      "SMTP_PORT": "587",
+      "SMTP_SECURITY": "starttls",
+      "SMTP_FROM": "nest@kaltenbach.dev",
+      "SMTP_FROM_NAME": "Kaltenbach Vault",
+      "SMTP_USERNAME": "nest@kaltenbach.dev"
     },
-    "env_from_secrets": ["ADMIN_TOKEN"]
+    "env_from_secrets": ["ADMIN_TOKEN", "SMTP_PASSWORD"]
   }
 }
