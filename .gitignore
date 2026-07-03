@@ -22,3 +22,13 @@ state/linear.json
 
 # Agent "dreams" runtime cache — regenerated recall index + event log, not source.
 memory/.dreams/
+
+# Agent scratch: planning/research/runtime-state artifacts, not source.
+.hermes/
+plans/
+research/
+PLANNING.md
+summary_bullets.txt
+generated_challenge_summary.json
+openclaw-workspace-state.json
+memory/*-plan.md
