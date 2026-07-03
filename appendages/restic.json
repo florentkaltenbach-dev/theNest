@@ -18,6 +18,7 @@
       "/opt/nest/tokens.json:/data/nest-tokens.json:ro",
       "/opt/nest/setup.json:/data/nest-setup.json:ro",
       "/opt/nest/data/canvas.json:/data/canvas.json:ro",
+      "/opt/nest/data/kanban:/data/kanban:ro",
       "/opt/nest/data/website/public:/data/website-public:ro",
       "/home/claude/.openclaw:/data/openclaw:ro",
       "/etc/caddy/Caddyfile:/data/Caddyfile:ro",

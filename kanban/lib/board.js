@@ -130,8 +130,10 @@ export function addCard(board, column, text) {
   const ids = board.columns.flatMap((c) => c.cards).map((c) => c.id).filter(Boolean);
   const card = parseCardLine(`- [ ] ${text} ^${newId(ids)}`);
   const prev = col.cards.at(-1);
-  // take over the previous card's trailing blank separator so the new card lands inside the column gap
+  // take over the previous card's trailing blank separator so the new card lands
+  // inside the column gap; first card in an empty column synthesizes the gap
   if (prev) card.subtaskLines = takeTrailingBlanks(prev.subtaskLines);
+  else if (col.otherLines.at(-1)?.trim() === '') card.subtaskLines = [''];
   col.cards.push(card);
   return card;
 }
@@ -144,8 +146,12 @@ export function moveCard(board, id, column, position) {
   giveBackBlanks(index > 0 ? from.cards[index - 1].subtaskLines : from.otherLines,
     takeTrailingBlanks(card.subtaskLines));
   const pos = Math.max(0, Math.min(position ?? to.cards.length, to.cards.length));
-  if (pos === to.cards.length && to.cards.length > 0)
-    card.subtaskLines.push(...takeTrailingBlanks(to.cards.at(-1).subtaskLines));
+  if (pos === to.cards.length) {
+    const donor = to.cards.at(-1);
+    if (donor) card.subtaskLines.push(...takeTrailingBlanks(donor.subtaskLines));
+    else if (to.otherLines.at(-1)?.trim() === '' && card.subtaskLines.at(-1)?.trim() !== '')
+      card.subtaskLines.push('');
+  }
   to.cards.splice(pos, 0, card);
   return card;
 }

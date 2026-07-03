@@ -207,6 +207,9 @@ Backup:
 | Monitoring snapshots | Log files on hub disk | Tiered: frequent metrics summarized at intervals, daily rollups |
 | Auth sessions | In-memory on hub + device secure storage | Ephemeral |
 | Audit trail | Git commit history + log files | Immutable |
+| Kanban board | `/opt/nest/data/kanban/board.md` on hub disk | Obsidian Kanban markdown |
+
+**A note on "stateless":** the kanban board bends the hub host's stateless claim — deliberately, not silently. One markdown file under `/opt/nest/data/kanban/`, written only by the `nest-kanban` service (the hub merely proxies `/api/kanban/*` behind auth), covered by the daily restic appendage backup, and readable as a plain Obsidian Kanban board. If the host dies, the board restores from the storage box like the rest of the file-backed state.
 
 **Monitoring log retention:** 7 days detailed snapshots, 30 days daily summaries, then deleted. Snapshot frequency is tiered by data type (fast-changing metrics more frequent than slow-changing inventory).
 
@@ -666,15 +669,16 @@ Password-based SSH authentication is disabled on all managed servers during boot
 
 ## 13. Operations
 
-Hub and agent both run as systemd units, enabled on boot:
+Hub, agent, and kanban run as systemd units, enabled on boot:
 
 - `nest-hub.service` — the hub (Node)
 - `nest-agent.service` — the Python metrics agent
+- `nest-kanban.service` — kanban board service (Node, 127.0.0.1:3100, sandboxed to `/opt/nest/data/kanban`)
 
 ```bash
-systemctl status nest-hub                    # or nest-agent
+systemctl status nest-hub                    # or nest-agent / nest-kanban
 sudo systemctl restart nest-hub              # pick up code changes
-journalctl -u nest-hub -f                    # tail logs
+journalctl -u nest-hub -f                    # tail logs (also: -u nest-kanban)
 ```
 
 Rollback to nohup (restores prior lifecycle in ~1s):
