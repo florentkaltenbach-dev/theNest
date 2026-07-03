@@ -429,7 +429,7 @@ The hub generates a skill-specific API token during appendage setup. Each skill 
 
 Every appendage follows a standard schema. Appendages are networked peers that communicate via API — not a dependency hierarchy. If a peer is unavailable, calls degrade gracefully.
 
-> **File format:** the contract is JSON-Schema (`config/appendage-schema.json`). Definitions can be authored as either YAML or JSON; this repo currently ships JSON files in `appendages/` because the hub has no YAML parser dependency. The example below is YAML for readability — see `appendages/website.json` for the JSON form actually loaded at runtime.
+> **File format — JSON only (reality, 2026-07-03):** the loader (`hub/src/appendages.js`) reads `*.json` exclusively and the hub has no YAML parser, so a `.yaml` definition is **silently ignored** — not converted, not listed, not installable. Author `appendages/<name>.json`. The YAML example below is for readability only; see `appendages/website.json` or `appendages/vaultwarden.json` for the JSON form actually loaded.
 
 ```yaml
 name: mail-server
@@ -487,6 +487,8 @@ wizard:                          # Setup UI rendered in client app
 ```
 
 The client reads this schema, renders the setup wizard, collects input, encrypts secrets, and instructs the agent to deploy the container. Server sizing recommendation = sum of `requirements` across all active appendages.
+
+> **Also aspirational (2026-07-03):** the `apis`, `consumes`, `skill`, and `wizard` blocks are accepted by the schema but **inert** — no code reads them. There is no wizard rendering or secret-collection/encryption step today; secrets are supplied out-of-band via `config.env` and resolved by `env_from_secrets` (the hub looks each name up in its own `process.env` and passes it to the agent in plaintext over the WS). Age-encrypted delivery is the unbuilt Phase 4.
 
 ---
 
