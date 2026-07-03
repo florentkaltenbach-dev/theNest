@@ -1,7 +1,9 @@
 // ── servers.js ────────────────────────────────────────
-// Hetzner Cloud server management (28+ routes)
+// Hetzner Cloud server management (28+ routes), merged with
+// live agent telemetry via the `agent_hostname` Hetzner label.
 // ──────────────────────────────────────────────────────
 import { sendJson, sendError, parseQuery } from '../server.js';
+import { getAgentData } from '../ws/agentHandler.js';
 
 const HETZNER_API = "https://api.hetzner.cloud/v1";
 
@@ -40,6 +42,9 @@ function periodToRange(period) {
 }
 
 function mapServer(s) {
+  // Hetzner removed `datacenter` from server objects (mid-2026); `location`
+  // is now top-level. Keep the old path as fallback for API compatibility.
+  const loc = s.location ?? s.datacenter?.location;
   return {
     id: s.id,
     name: s.name,
@@ -51,8 +56,10 @@ function mapServer(s) {
     cores: s.server_type.cores,
     memory: s.server_type.memory,
     disk: s.server_type.disk,
-    location: `${s.datacenter.location.city}, ${s.datacenter.location.country}`,
-    datacenter: s.datacenter.name,
+    primaryDiskSize: s.primary_disk_size ?? null,
+    location: loc ? `${loc.city}, ${loc.country}` : "Unknown",
+    datacenter: s.datacenter?.name ?? loc?.name ?? null,
+    networkZone: loc?.network_zone ?? null,
     image: s.image?.description ?? "Unknown",
     created: s.created,
     inTraffic: s.ingoing_traffic,
@@ -61,7 +68,15 @@ function mapServer(s) {
     rescue: s.rescue_enabled,
     backups: !!s.backup_window,
     labels: s.labels,
+    agentHostname: s.labels?.agent_hostname ?? null,
   };
+}
+
+/** Live agent telemetry for a mapped server, or null if no agent is linked/known. */
+function agentFor(server) {
+  const a = server.agentHostname ? getAgentData(server.agentHostname) : null;
+  if (!a) return null;
+  return { connected: a.connected, lastSeen: a.lastSeen, metrics: a.metrics ?? null };
 }
 
 export function serverRoutes(router) {
@@ -73,7 +88,9 @@ export function serverRoutes(router) {
     if (!apiRes.ok) return hetznerError(apiRes, res);
 
     const data = await apiRes.json();
-    sendJson(res, { servers: data.servers.map(mapServer) });
+    const servers = data.servers.map(mapServer);
+    for (const s of servers) s.agent = agentFor(s);
+    sendJson(res, { servers });
   });
 
   // ── Get server detail with metrics ────────────────────
@@ -94,13 +111,17 @@ export function serverRoutes(router) {
     const serverData = await serverRes.json();
     const server = mapServer(serverData.server);
 
-    let metrics = null;
+    // `metrics` = live agent snapshot ({cpu,memory,disk,uptime_seconds} — the
+    // shape server.html renders). `cpuSeries` = Hetzner's [ts, value] pairs
+    // (its API only exposes CPU, no memory/disk).
+    const agent = agentFor(server);
+    let cpuSeries = null;
     if (metricsRes.ok) {
       const m = await metricsRes.json();
-      metrics = m.metrics;
+      cpuSeries = m.metrics?.time_series?.cpu?.values ?? null;
     }
 
-    sendJson(res, { server, metrics });
+    sendJson(res, { server, metrics: agent?.metrics ?? null, cpuSeries, agent });
   });
 
   // ── Server actions (reboot, shutdown, power on, reset) ─
