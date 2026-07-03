@@ -305,8 +305,11 @@ function histogram(label, current, history, detail) {
 
 function render(servers) {
   const cards = servers.map((server) => {
-    const metrics = metricsMap[server.name];
-    const history = historyMap[server.name] || { cpu: [], ram: [], disk: [] };
+    // metricsMap is keyed by agent hostname (what the WS pushes carry);
+    // the server's agent_hostname Hetzner label provides the link.
+    const key = server.agentHostname || server.name;
+    const metrics = metricsMap[key];
+    const history = historyMap[key] || { cpu: [], ram: [], disk: [] };
     const statusColor = server.status === "running" ? "var(--green)" : server.status === "off" ? "var(--red)" : "var(--amber)";
     const stats = metrics ? [
       histogram("CPU", metrics.cpu.percent, history.cpu, "load " + metrics.load["1m"]),
@@ -377,6 +380,14 @@ async function load() {
   try {
     const data = await api("/servers");
     window.__servers = data.servers || [];
+    // Seed from the API's merged agent snapshot so cards aren't blank
+    // until the first WebSocket push arrives.
+    for (const s of window.__servers) {
+      if (s.agent?.metrics && s.agentHostname && !metricsMap[s.agentHostname]) {
+        metricsMap[s.agentHostname] = s.agent.metrics;
+        addHistory(s.agentHostname, s.agent.metrics);
+      }
+    }
     render(window.__servers);
   } catch (error) {
     app.innerHTML = '<div class="center"><div class="error">' + esc(error.message || "Failed to load servers") + '</div><button class="btn primary" id="retry">Retry</button></div>';
