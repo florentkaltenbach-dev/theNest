@@ -5,6 +5,11 @@ Synchronize Nest's canonical skills into agent-specific delivery wrappers.
 Canonical skills live in /opt/nest/skills/<name>/SKILL.md. Claude Code receives
 them through a local marketplace plugin whose skill entries are symlinks back to
 the canonical directories.
+
+Domain flavors are a second, nested namespace: /opt/nest/skills/flavors/<name>/SKILL.md.
+apply-skills.py recurses exactly one level into flavors/ and links each flavor under
+its bare name, so the delivered skill name matches its SKILL.md frontmatter. See the
+2026-07-16 amendment in docs/ADR-002-skill-delivery.md.
 """
 
 from __future__ import annotations
@@ -23,14 +28,48 @@ CLAUDE_MARKETPLACE_DIR = ROOT / "integrations/claude/marketplace"
 CLAUDE_PLUGIN_DIR = CLAUDE_MARKETPLACE_DIR / "plugins/nest-skills"
 CLAUDE_PLUGIN_SKILLS_DIR = CLAUDE_PLUGIN_DIR / "skills"
 
+# Nested namespace directories under skills/. Recursed exactly one level deep.
+# The container itself holds no SKILL.md and is never delivered as a skill.
+NAMESPACE_DIRS = ("flavors",)
+
 
 def skill_dirs() -> list[Path]:
+    """Canonical skill directories: top-level skills plus one level inside each namespace."""
     if not SKILLS_DIR.exists():
         return []
-    return sorted(
-        path for path in SKILLS_DIR.iterdir()
-        if path.is_dir() and (path / "SKILL.md").is_file()
-    )
+
+    found: list[Path] = []
+    for path in SKILLS_DIR.iterdir():
+        if not path.is_dir():
+            continue
+        if path.name in NAMESPACE_DIRS:
+            # Namespace container: recurse one level, never link the container itself.
+            found.extend(
+                child for child in path.iterdir()
+                if child.is_dir() and (child / "SKILL.md").is_file()
+            )
+        elif (path / "SKILL.md").is_file():
+            found.append(path)
+    return sorted(found)
+
+
+def link_names(skills: list[Path]) -> dict[str, Path]:
+    """Map delivered link name -> canonical dir, rejecting collisions.
+
+    Flavors are linked under their bare name so the delivered skill name matches
+    SKILL.md frontmatter. That makes skills/flavors/<x> and skills/<x> collide, which
+    must fail loudly rather than have one silently overwrite the other.
+    """
+    mapping: dict[str, Path] = {}
+    for skill in skills:
+        existing = mapping.get(skill.name)
+        if existing is not None:
+            raise SystemExit(
+                f"Skill name collision: {existing} and {skill} both deliver as '{skill.name}'. "
+                f"Rename one; a link can only point at a single canonical directory."
+            )
+        mapping[skill.name] = skill
+    return mapping
 
 
 def require_frontmatter(skill: Path) -> None:
@@ -45,7 +84,7 @@ def require_frontmatter(skill: Path) -> None:
 
 def sync_claude_symlinks() -> list[str]:
     CLAUDE_PLUGIN_SKILLS_DIR.mkdir(parents=True, exist_ok=True)
-    expected = {skill.name: skill for skill in skill_dirs()}
+    expected = link_names(skill_dirs())
 
     for skill in expected.values():
         require_frontmatter(skill)
@@ -66,7 +105,9 @@ def sync_claude_symlinks() -> list[str]:
             if link.is_dir() and not link.is_symlink():
                 raise SystemExit(f"Refusing to replace non-symlink directory: {link}")
             link.unlink()
-        relative_target = Path("../../../../../../skills") / name
+        # The link's own depth is fixed, so a nested canonical dir only lengthens
+        # the tail: ../../../../../../skills/flavors/<name>. No extra '../'.
+        relative_target = Path("../../../../../../skills") / target.relative_to(SKILLS_DIR)
         link.symlink_to(relative_target)
         if not (link / "SKILL.md").is_file():
             raise SystemExit(f"Created broken Claude skill link: {link} -> {relative_target}")

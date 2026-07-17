@@ -1,0 +1,31 @@
+{
+  "domain": "nest",
+  "version": "0.2.0",
+  "repo": {
+    "path": "/opt/nest",
+    "note": "The nest source tree itself. Rule 7: unrestricted access, no approval gates."
+  },
+  "helper": {
+    "engine": "claude-code",
+    "fallbackEngine": "codex",
+    "model": "default",
+    "permissionMode": "bypass",
+    "permissionModeNote": "Consumed by scripts/nest-dispatch.sh: bypass -> --dangerously-skip-permissions, prompt -> no flag (attended only). Unknown values are a hard error. Human decision 2026-07-16: a permission prompt is a synchronous mechanism and a headless helper is asynchronous, so a gate with nobody home is a denial with extra steps. Reversibility (nest-checkpoint.sh) is the safety net, not the prompt.",
+    "sensitivePaths": [
+      "hub/src/routes/secrets.js",
+      "config.env",
+      "auth"
+    ],
+    "sensitivePathsNote": "Substring-matched against changed paths. Consumed by nest-checkpoint.sh `diff` and surfaced in the dispatch trace as sensitiveTouched + humanReview. This is an after-the-fact flag for the human, NOT a pre-approval gate (there is none under permissionMode=bypass). Renamed from confirmBeforeApply, which promised a gate that never existed. config.env is gitignored and so can never appear in a tree diff; it is tracked by content hash instead.",
+    "verify": "cd /opt/nest && node --check hub/src/server.js && sh_count=$(find scripts/tasks -name '*.sh' | wc -l) && [ \"$sh_count\" -gt 0 ] && find scripts/tasks -name '*.sh' -print0 | xargs -0 -n1 bash -n",
+    "verifyNote": "Fail-closed. Do not use 'bash -n <glob>' (checks only the FIRST file, rest become positional args) nor 'find -exec bash -n {} +' (same first-file-only bug) nor '-exec bash -n {} \\;' (find discards the command's exit status). xargs -n1 gives one file per invocation and returns 123 if any fails. The -gt 0 guard stops a bad path passing vacuously. No '|| true'."
+  },
+  "state": {
+    "ledger": "/opt/nest/data/flavors/nest/state.json"
+  },
+  "escalation": {
+    "level0": "nest-context.sh + hub self-knowledge/observability APIs",
+    "level1": "Claw reasons inline; ADRs and ledger override brainstorming",
+    "level2": "scripts/nest-dispatch.sh — checkpoint, then headless helper, then verify + ledger trace"
+  }
+}
