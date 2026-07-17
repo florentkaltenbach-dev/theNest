@@ -35,6 +35,8 @@ The `Topic` column groups pages for the unifying address sidebar. Pages with top
 | `/terminal` | `terminal.html` | Terminal | Interact | yes |
 | `/tasks` | `tasks.html` | Sessions | Interact | yes |
 | `/scripts` | `scripts.html` | Scripts | Interact | yes |
+| `/sound` | `sound.html` | Sound Lab | Interact | yes |
+| `/inventory` | `inventory.html` | Inventory Lab | Interact | yes |
 | `/automation` | `automation.html` | Auto Coder | Interact | yes |
 | `/routing` | `routing.html` | Agent Routing | Interact | yes |
 | `/energyhack` | `energyhack.html` | Energy Hack | Interact | yes |

@@ -1,0 +1,775 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nest - Inventory Lab</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<script src="/sidebar.js"></script>
+<style>
+  :root {
+    --ink: #162018;
+    --muted: #69746d;
+    --paper: #f4f3ee;
+    --panel: #ffffff;
+    --line: #d9d7ce;
+    --rail: #e8e5dc;
+    --green: #2f7d51;
+    --blue: #2f6f9f;
+    --amber: #b7791f;
+    --red: #b8423b;
+    --violet: #6f55a4;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--paper);
+    color: var(--ink);
+    font: 14px/1.42 system-ui, -apple-system, Segoe UI, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select { font: inherit; }
+  button {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--ink);
+    min-height: 34px;
+    padding: 0 11px;
+    cursor: pointer;
+  }
+  button:hover { border-color: #9d9a90; }
+  button.active, button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.danger { color: var(--red); }
+  .page { max-width: 1480px; margin: 0 auto; padding: 14px; }
+  .topbar {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) auto auto;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  h1 { margin: 0; font-size: 21px; letter-spacing: 0; }
+  .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .segmented { display: flex; flex-wrap: wrap; gap: 6px; }
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(280px, 360px) minmax(420px, 1fr) minmax(300px, 380px);
+    gap: 12px;
+    align-items: start;
+  }
+  .surface {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .head {
+    min-height: 43px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    align-items: center;
+  }
+  .head strong { font-size: 13px; }
+  .body { padding: 12px; }
+  .stack { display: grid; gap: 10px; }
+  .project {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 7px 1fr auto;
+    gap: 10px;
+    align-items: center;
+    text-align: left;
+    padding: 10px;
+    min-height: 68px;
+  }
+  .project .bar { width: 7px; align-self: stretch; border-radius: 3px; background: var(--green); }
+  .project small, .muted { color: var(--muted); font-size: 12px; }
+  .project .count { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .stat {
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 10px;
+    background: #fbfaf7;
+    min-height: 70px;
+  }
+  .stat span { display: block; color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; }
+  .stat strong { display: block; margin-top: 5px; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .detail-grid {
+    display: grid;
+    grid-template-columns: minmax(260px, .9fr) minmax(300px, 1.1fr);
+    gap: 12px;
+  }
+  .map {
+    min-height: 260px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background:
+      linear-gradient(90deg, rgba(22,32,24,.05) 1px, transparent 1px),
+      linear-gradient(rgba(22,32,24,.05) 1px, transparent 1px),
+      #fbfaf7;
+    background-size: 22px 22px;
+    position: relative;
+    overflow: hidden;
+  }
+  .zone {
+    position: absolute;
+    border: 2px solid currentColor;
+    border-radius: 8px;
+    color: var(--green);
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+  .zone::after {
+    content: attr(data-label);
+    position: absolute;
+    left: 8px;
+    top: 7px;
+    font-size: 11px;
+    font-weight: 750;
+    color: var(--ink);
+    max-width: calc(100% - 16px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pin {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 24%, transparent);
+  }
+  .bom {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .bom th, .bom td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .bom th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+  .qty { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .need { color: var(--red); font-weight: 750; }
+  .ok { color: var(--green); font-weight: 750; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 22px;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: var(--rail);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .shopping-item {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 8px;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .shopping-item button { min-height: 28px; padding: 0 8px; }
+  .shopping-item:last-child { border-bottom: 0; }
+  .queue-item {
+    display: grid;
+    grid-template-columns: 54px 1fr auto;
+    gap: 9px;
+    align-items: start;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .queue-item:last-child { border-bottom: 0; }
+  .product-image {
+    width: 54px;
+    aspect-ratio: 1;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background:
+      linear-gradient(135deg, rgba(47,111,159,.18), transparent 55%),
+      #fbfaf7;
+    display: grid;
+    place-items: center;
+    color: var(--blue);
+    font-size: 11px;
+    font-weight: 800;
+  }
+  .category { color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; }
+  .inventory-row {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .inventory-row button { min-height: 28px; padding: 0 8px; }
+  .inventory-row:last-child { border-bottom: 0; }
+  .form {
+    display: grid;
+    gap: 9px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px;
+    background: #fbfaf7;
+  }
+  .field { display: grid; gap: 4px; }
+  .field label {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 750;
+    text-transform: uppercase;
+  }
+  input, select {
+    width: 100%;
+    min-height: 34px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--ink);
+    padding: 0 9px;
+  }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .guide {
+    border-left: 4px solid var(--blue);
+    border-radius: 6px;
+    padding: 9px 10px;
+    background: #eef7fb;
+    color: #1c4154;
+    font-size: 12px;
+  }
+  .actions { display: flex; flex-wrap: wrap; gap: 7px; }
+  .empty {
+    border: 1px dashed #b8b3a7;
+    border-radius: 8px;
+    min-height: 148px;
+    padding: 18px;
+    display: grid;
+    align-content: center;
+    gap: 8px;
+    background: #fbfaf7;
+  }
+  .note {
+    border-left: 4px solid var(--amber);
+    background: #fff8e7;
+    padding: 10px 12px;
+    border-radius: 6px;
+    color: #4c3714;
+  }
+  @media (max-width: 1120px) {
+    .layout { grid-template-columns: 1fr; }
+    .detail-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 720px) {
+    .topbar { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bom { font-size: 12px; }
+    .bom th:nth-child(3), .bom td:nth-child(3) { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="topbar">
+    <div>
+      <h1>Inventory Lab</h1>
+      <div class="sub">Project BOMs, stock checks, and shopping gaps for hardware builds.</div>
+    </div>
+    <div class="segmented" aria-label="Inventory mode">
+      <button id="modeDemo" class="active" type="button">Demo stock</button>
+      <button id="modeEmpty" type="button">My inventory</button>
+    </div>
+    <button id="seed" class="primary" type="button">Use examples</button>
+  </div>
+
+  <div class="layout">
+    <section class="surface">
+      <div class="head"><strong>Example projects</strong><span class="muted" id="projectCount"></span></div>
+      <div class="body stack" id="projectList"></div>
+    </section>
+
+    <main class="surface">
+      <div class="head"><strong id="projectTitle"></strong><span class="pill" id="projectStage"></span></div>
+      <div class="body">
+        <div class="stats" id="stats"></div>
+        <div class="detail-grid">
+          <div class="stack">
+            <div class="map" id="map"></div>
+            <div class="note" id="warning"></div>
+          </div>
+          <div class="stack">
+            <div>
+              <div class="category">Bill of materials</div>
+              <table class="bom">
+                <thead><tr><th>Item</th><th class="qty">Need</th><th>Have</th><th class="qty">Buy</th></tr></thead>
+                <tbody id="bomRows"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="surface">
+      <div class="head"><strong>Shopping + inventory</strong><span class="muted" id="modeLabel"></span></div>
+      <div class="body stack">
+        <div>
+          <div class="category">Needed for selected project</div>
+          <div id="shoppingList"></div>
+        </div>
+        <div>
+          <div class="head" style="padding:0 0 8px;border:0;min-height:auto">
+            <div class="category">Auto product search</div>
+            <button id="seedSearches" type="button">Seed 5</button>
+          </div>
+          <div id="searchQueueList"></div>
+        </div>
+        <form class="form" id="itemForm">
+          <div class="category">Add item</div>
+          <div class="field">
+            <label for="itemName">Part name</label>
+            <input id="itemName" required placeholder="ESP32 dev board, 74HCT245, 5V PSU">
+          </div>
+          <div class="two">
+            <div class="field">
+              <label for="itemQty">Quantity</label>
+              <input id="itemQty" required type="number" min="0" step="0.01" value="1">
+            </div>
+            <div class="field">
+              <label for="itemUnit">Unit</label>
+              <select id="itemUnit">
+                <option>pcs</option>
+                <option>m</option>
+                <option>set</option>
+                <option>roll</option>
+                <option>bag</option>
+              </select>
+            </div>
+          </div>
+          <div class="two">
+            <div class="field">
+              <label for="itemCategory">Category</label>
+              <select id="itemCategory">
+                <option value="controller">Controller</option>
+                <option value="lighting">Lighting</option>
+                <option value="power">Power</option>
+                <option value="logic">Logic IC</option>
+                <option value="wire">Wire</option>
+                <option value="connector">Connector</option>
+                <option value="sensor">Sensor</option>
+                <option value="mounting">Mounting</option>
+                <option value="case">Case</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="itemLoc">Location</label>
+              <input id="itemLoc" placeholder="IC box, LED bin, shelf A">
+            </div>
+          </div>
+          <div class="two">
+            <div class="field">
+              <label for="itemVoltage">Voltage / rating</label>
+              <input id="itemVoltage" placeholder="5V, 12V, 24V, 3.3V logic">
+            </div>
+            <div class="field">
+              <label for="itemPackage">Package / size</label>
+              <input id="itemPackage" placeholder="DIP-20, 60 LED/m, AWG18">
+            </div>
+          </div>
+          <div class="field">
+            <label for="itemNotes">Notes or link</label>
+            <input id="itemNotes" placeholder="Vendor link, color temp, waterproof, pinout, etc.">
+          </div>
+          <div class="guide" id="itemGuide"></div>
+          <div class="actions">
+            <button class="primary" type="submit">Add to my inventory</button>
+            <button class="danger" id="clearMine" type="button">Clear mine</button>
+          </div>
+        </form>
+        <div>
+          <div class="category">Current stock</div>
+          <div id="inventoryList"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+  const token = localStorage.getItem('nest_token');
+  if (!token) location.href = '/login';
+  const STORAGE_KEY = 'inventory-lab-stock-v1';
+  const QUEUE_KEY = 'inventory-lab-search-queue-v1';
+
+  const projects = [
+    {
+      id: 'kitchen',
+      name: 'Kitchen under-cabinet strip',
+      stage: 'Ready to plan',
+      color: '#2f7d51',
+      summary: 'Warm indirect task light under three cabinet runs with one hidden controller.',
+      zones: [
+        ['Sink run', 8, 16, 38, 16],
+        ['Prep run', 52, 16, 36, 16],
+        ['Toe glow', 12, 70, 76, 12]
+      ],
+      pins: [[15, 26], [86, 26], [50, 76]],
+      bom: [
+        item('WS2812B 5V strip, 60/m', 5, 'm', 'lighting'),
+        item('ESP32 dev board', 1, 'pcs', 'controller'),
+        item('5V 20A power supply', 1, 'pcs', 'power'),
+        item('74HCT245 level shifter', 1, 'pcs', 'logic'),
+        item('Inline fuse holder + 15A fuse', 1, 'set', 'safety'),
+        item('18 AWG silicone wire pair', 8, 'm', 'wire'),
+        item('WAGO 221 connector', 8, 'pcs', 'connector')
+      ],
+      warning: 'At 5m and 60 LEDs/m, budget around 18A worst case. Plan power injection at both ends and fuse the supply.'
+    },
+    {
+      id: 'garden',
+      name: 'Garden controller',
+      stage: 'Outdoor build',
+      color: '#2f6f9f',
+      summary: 'Weatherproof controller for path lights, moisture sensing, and a small pump relay.',
+      zones: [
+        ['Enclosure', 10, 14, 28, 30],
+        ['Path lights', 48, 18, 38, 10],
+        ['Sensor bed', 48, 56, 30, 18]
+      ],
+      pins: [[24, 29], [47, 23], [82, 23], [53, 65], [76, 65]],
+      bom: [
+        item('ESP32 dev board', 1, 'pcs', 'controller'),
+        item('IP65 enclosure', 1, 'pcs', 'case'),
+        item('12V 5A power supply', 1, 'pcs', 'power'),
+        item('Buck converter 12V to 5V', 1, 'pcs', 'power'),
+        item('4-channel relay module', 1, 'pcs', 'switching'),
+        item('Soil moisture sensor', 3, 'pcs', 'sensor'),
+        item('Cable gland M12', 6, 'pcs', 'case'),
+        item('Waterproof 3-pin connector', 6, 'pcs', 'connector')
+      ],
+      warning: 'Outdoor wiring wants strain relief, drip loops, and a real enclosure. Keep mains outside this box if possible.'
+    },
+    {
+      id: 'ceiling',
+      name: 'Ceiling cove strips',
+      stage: 'Needs power math',
+      color: '#b7791f',
+      summary: 'Two long ceiling coves with diffuse indirect light and serviceable injection points.',
+      zones: [
+        ['North cove', 8, 12, 84, 12],
+        ['South cove', 8, 76, 84, 12],
+        ['Controller bay', 42, 42, 16, 14]
+      ],
+      pins: [[10, 18], [50, 18], [90, 18], [10, 82], [50, 82], [90, 82], [50, 48]],
+      bom: [
+        item('COB 24V addressable strip', 12, 'm', 'lighting'),
+        item('ESP32 dev board', 1, 'pcs', 'controller'),
+        item('24V 10A power supply', 1, 'pcs', 'power'),
+        item('Logic level shifter module', 1, 'pcs', 'logic'),
+        item('Aluminum LED channel diffuser', 12, 'm', 'mounting'),
+        item('16 AWG silicone wire pair', 16, 'm', 'wire'),
+        item('Inline fuse holder + 10A fuse', 2, 'set', 'safety')
+      ],
+      warning: 'Long runs need injection planning before buying. 24V helps, but voltage drop still decides where access points go.'
+    },
+    {
+      id: 'wardrobe',
+      name: 'Antique farmer wardrobe accent light',
+      stage: 'Concept',
+      color: '#6f55a4',
+      summary: 'Small warm LEDs hidden behind shelves and trim so the cabinet glows indirectly.',
+      zones: [
+        ['Left shelf glow', 12, 18, 24, 18],
+        ['Right shelf glow', 64, 18, 24, 18],
+        ['Back wash', 26, 52, 48, 22],
+        ['Door sensor', 44, 84, 12, 7]
+      ],
+      pins: [[18, 28], [82, 28], [50, 60], [50, 86]],
+      bom: [
+        item('Warm white 12V COB strip', 3, 'm', 'lighting'),
+        item('12V 3A power supply', 1, 'pcs', 'power'),
+        item('PIR or reed door sensor', 1, 'pcs', 'sensor'),
+        item('PWM LED dimmer module', 1, 'pcs', 'controller'),
+        item('Micro JST connector pair', 6, 'pcs', 'connector'),
+        item('22 AWG stranded wire pair', 8, 'm', 'wire'),
+        item('Adhesive cable clips', 20, 'pcs', 'mounting')
+      ],
+      warning: 'For an antique piece, avoid irreversible mounting. Use hidden clips, low heat strips, and a removable power path.'
+    }
+  ];
+
+  const demoInventory = {
+    'ESP32 dev board': { qty: 3, unit: 'pcs', loc: 'Electronics drawer' },
+    '74HCT245 level shifter': { qty: 2, unit: 'pcs', loc: 'IC box' },
+    'Logic level shifter module': { qty: 1, unit: 'pcs', loc: 'Module tray' },
+    'WS2812B 5V strip, 60/m': { qty: 2, unit: 'm', loc: 'LED bin' },
+    'WAGO 221 connector': { qty: 12, unit: 'pcs', loc: 'Connector box' },
+    '22 AWG stranded wire pair': { qty: 5, unit: 'm', loc: 'Wire spool' },
+    'Inline fuse holder + 15A fuse': { qty: 1, unit: 'set', loc: 'Power shelf' },
+    'Buck converter 12V to 5V': { qty: 2, unit: 'pcs', loc: 'Module tray' },
+    'Soil moisture sensor': { qty: 1, unit: 'pcs', loc: 'Sensor box' },
+    'Cable gland M12': { qty: 4, unit: 'pcs', loc: 'Outdoor parts' },
+    'Micro JST connector pair': { qty: 2, unit: 'pcs', loc: 'Connector box' },
+    'Adhesive cable clips': { qty: 12, unit: 'pcs', loc: 'Mounting bits' }
+  };
+
+  const defaultSearches = [
+    queuedSearch('WS2812B 5V strip 60 LEDs per meter', 'WS2812B 5V strip, 60/m', 3, 'm', 'eBay + Digi-Key', 'slot 1'),
+    queuedSearch('5V 20A enclosed LED power supply', '5V 20A power supply', 1, 'pcs', 'eBay + Amazon later', 'slot 2'),
+    queuedSearch('74HCT245 DIP-20 level shifter', '74HCT245 level shifter', 1, 'pcs', 'Digi-Key + Mouser', 'slot 3'),
+    queuedSearch('18 AWG silicone wire red black pair', '18 AWG silicone wire pair', 8, 'm', 'eBay + Amazon later', 'slot 4'),
+    queuedSearch('WAGO 221 lever connector 2 conductor', 'WAGO 221 connector', 8, 'pcs', 'eBay + Mouser', 'slot 5')
+  ];
+
+  let selected = projects[0].id;
+  let emptyMode = false;
+  let userInventory = loadInventory();
+  let searchQueue = loadQueue();
+  if (!searchQueue.length) {
+    searchQueue = defaultSearches;
+    saveQueue();
+  }
+
+  const guideText = {
+    controller: 'Useful details: exact board, USB connector, pin count, Wi-Fi/Bluetooth, voltage, installed firmware.',
+    lighting: 'Useful details: voltage, LED type, LEDs per meter, color/RGB/addressable, length, waterproof rating.',
+    power: 'Useful details: output voltage, max amps/watts, connector type, indoor/outdoor rating, safety notes.',
+    logic: 'Useful details: family HC/HCT/AHCT, package, voltage range, channel count, DIP/SMD, direction pins.',
+    wire: 'Useful details: gauge, stranded/solid, color, silicone/PVC, max current, length remaining.',
+    connector: 'Useful details: pin count, pitch, male/female, locking/waterproof, matching crimp or plug.',
+    sensor: 'Useful details: supply voltage, signal type, range, waterproofing, connector, calibration notes.',
+    mounting: 'Useful details: length, profile, diffuser type, screw/adhesive, width, heat handling.',
+    case: 'Useful details: dimensions, IP rating, cable glands, mounting holes, material.',
+    other: 'Useful details: what it is, compatible projects, dimensions, ratings, where it came from.'
+  };
+
+  function item(name, qty, unit, category) {
+    return { name, qty, unit, category };
+  }
+
+  function esc(value) {
+    return String(value ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+  }
+
+  function loadInventory() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveInventory() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(userInventory));
+  }
+
+  function queuedSearch(query, partName, qty, unit, sources, nextRun) {
+    return {
+      id: `${partName}-${query}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+      query,
+      partName,
+      qty,
+      unit,
+      sources,
+      status: 'queued',
+      nextRun
+    };
+  }
+
+  function loadQueue() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveQueue() {
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(searchQueue));
+  }
+
+  function addSearch(part) {
+    const query = `${part.name} ${part.category}`.replace(/\s+/g, ' ').trim();
+    const candidate = queuedSearch(query, part.name, part.buy || part.qty, part.unit, sourceFor(part.category), `slot ${searchQueue.length + 1}`);
+    if (searchQueue.some((entry) => entry.id === candidate.id)) return;
+    searchQueue.push(candidate);
+    saveQueue();
+  }
+
+  function sourceFor(category) {
+    if (['logic', 'power', 'connector', 'sensor'].includes(category)) return 'Digi-Key + Mouser';
+    if (['lighting', 'wire', 'mounting', 'case'].includes(category)) return 'eBay + supplier search';
+    return 'eBay + Digi-Key';
+  }
+
+  function stock() {
+    return emptyMode ? userInventory : demoInventory;
+  }
+
+  function missingFor(project) {
+    const inv = stock();
+    return project.bom.map((part) => {
+      const have = inv[part.name]?.qty || 0;
+      return { ...part, have, buy: Math.max(0, part.qty - have) };
+    });
+  }
+
+  function render() {
+    const project = projects.find((p) => p.id === selected) || projects[0];
+    const gaps = missingFor(project);
+    const buyItems = gaps.filter((part) => part.buy > 0);
+    const totalParts = project.bom.reduce((sum, part) => sum + part.qty, 0);
+    const stockedLines = gaps.filter((part) => part.have >= part.qty).length;
+
+    modeDemo.classList.toggle('active', !emptyMode);
+    modeEmpty.classList.toggle('active', emptyMode);
+    modeLabel.textContent = emptyMode ? 'my stock' : 'demo stock';
+    projectCount.textContent = `${projects.length} examples`;
+    projectTitle.textContent = project.name;
+    projectStage.textContent = project.stage;
+    projectStage.style.background = `${project.color}20`;
+    projectStage.style.color = project.color;
+    warning.textContent = project.warning;
+
+    projectList.innerHTML = projects.map((p) => `
+      <button class="project ${p.id === selected ? 'active' : ''}" type="button" data-project="${esc(p.id)}">
+        <span class="bar" style="background:${p.color}"></span>
+        <span><strong>${esc(p.name)}</strong><br><small>${esc(p.summary)}</small></span>
+        <span class="count">${p.bom.length}</span>
+      </button>
+    `).join('');
+
+    stats.innerHTML = [
+      ['BOM lines', project.bom.length],
+      ['Total units', totalParts],
+      ['In stock', stockedLines],
+      ['To buy', buyItems.length]
+    ].map(([label, value]) => `<div class="stat"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join('');
+
+    bomRows.innerHTML = gaps.map((part) => `
+      <tr>
+        <td><strong>${esc(part.name)}</strong><div class="muted">${esc(part.category)}</div></td>
+        <td class="qty">${esc(part.qty)} ${esc(part.unit)}</td>
+        <td>${part.have ? `${esc(part.have)} ${esc(part.unit)}` : '<span class="muted">none</span>'}</td>
+        <td class="qty ${part.buy ? 'need' : 'ok'}">${part.buy ? `${esc(part.buy)} ${esc(part.unit)}` : 'ok'}</td>
+      </tr>
+    `).join('');
+
+    shoppingList.innerHTML = buyItems.length ? buyItems.map((part) => `
+      <div class="shopping-item">
+        <div><strong>${esc(part.name)}</strong><div class="muted">${esc(part.category)} · ${esc(project.name)}</div></div>
+        <span class="pill">${esc(part.buy)} ${esc(part.unit)}</span>
+        <button type="button" data-queue="${esc(part.name)}">Find</button>
+      </div>
+    `).join('') : '<div class="empty"><strong>Nothing missing for this project.</strong><span class="muted">Demo inventory covers every line in this BOM.</span></div>';
+
+    searchQueueList.innerHTML = searchQueue.map((entry, index) => `
+      <div class="queue-item">
+        <div class="product-image">IMG</div>
+        <div>
+          <strong>${esc(entry.partName)}</strong>
+          <div class="muted">${esc(entry.query)}</div>
+          <div class="muted">${esc(entry.sources)} · ${esc(entry.nextRun)} · ${esc(entry.status)}</div>
+        </div>
+        <span class="pill">${esc(entry.qty)} ${esc(entry.unit)}</span>
+      </div>
+    `).join('') || '<div class="empty"><strong>No queued product searches.</strong><span class="muted">Use Find on a missing item or seed the first five.</span></div>';
+
+    const inv = stock();
+    const inventoryRows = Object.entries(inv)
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([name, entry]) => `
+        <div class="inventory-row">
+          <div><strong>${esc(name)}</strong><div class="muted">${esc([entry.category, entry.loc, entry.voltage, entry.package, entry.notes].filter(Boolean).join(' · '))}</div></div>
+          <span class="pill">${esc(entry.qty)} ${esc(entry.unit)}</span>
+          ${emptyMode ? `<button class="danger" type="button" data-remove="${esc(name)}">Remove</button>` : ''}
+        </div>
+      `).join('');
+    inventoryList.innerHTML = inventoryRows || '<div class="empty"><strong>Inventory is empty.</strong><span class="muted">This is the state we can start from when you begin counting parts.</span></div>';
+
+    map.innerHTML = project.zones.map((zone) => {
+      const [label, x, y, w, h] = zone;
+      return `<div class="zone" data-label="${esc(label)}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%;color:${project.color}"></div>`;
+    }).join('') + project.pins.map(([x, y]) => `<span class="pin" style="left:${x}%;top:${y}%;color:${project.color}"></span>`).join('');
+
+    document.querySelectorAll('[data-project]').forEach((button) => {
+      button.addEventListener('click', () => {
+        selected = button.dataset.project;
+        render();
+      });
+    });
+    document.querySelectorAll('[data-remove]').forEach((button) => {
+      button.addEventListener('click', () => {
+        delete userInventory[button.dataset.remove];
+        saveInventory();
+        render();
+      });
+    });
+    document.querySelectorAll('[data-queue]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const part = buyItems.find((candidate) => candidate.name === button.dataset.queue);
+        if (!part) return;
+        addSearch(part);
+        render();
+      });
+    });
+  }
+
+  modeDemo.addEventListener('click', () => { emptyMode = false; render(); });
+  modeEmpty.addEventListener('click', () => { emptyMode = true; render(); });
+  seed.addEventListener('click', () => { emptyMode = false; selected = projects[0].id; render(); });
+  seedSearches.addEventListener('click', () => {
+    searchQueue = [...defaultSearches];
+    saveQueue();
+    render();
+  });
+  itemCategory.addEventListener('change', () => { itemGuide.textContent = guideText[itemCategory.value] || guideText.other; });
+  itemForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const name = itemName.value.trim();
+    const qty = Number(itemQty.value);
+    if (!name || !Number.isFinite(qty) || qty <= 0) return;
+    const existing = userInventory[name];
+    userInventory[name] = {
+      qty: (existing?.qty || 0) + qty,
+      unit: itemUnit.value,
+      category: itemCategory.value,
+      loc: itemLoc.value.trim(),
+      voltage: itemVoltage.value.trim(),
+      package: itemPackage.value.trim(),
+      notes: itemNotes.value.trim()
+    };
+    saveInventory();
+    emptyMode = true;
+    itemForm.reset();
+    itemQty.value = '1';
+    itemGuide.textContent = guideText[itemCategory.value] || guideText.other;
+    render();
+  });
+  clearMine.addEventListener('click', () => {
+    if (!Object.keys(userInventory).length) return;
+    if (!confirm('Clear your local inventory items?')) return;
+    userInventory = {};
+    saveInventory();
+    emptyMode = true;
+    render();
+  });
+  itemGuide.textContent = guideText[itemCategory.value] || guideText.other;
+  render();
+</script>
+</body>
+</html>

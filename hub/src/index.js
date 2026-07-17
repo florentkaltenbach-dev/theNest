@@ -115,6 +115,8 @@ function defaultPageTable() {
     { path: '/terminal', file: 'terminal.html', title: 'Terminal', topic: 'Interact', auth: true },
     { path: '/tasks', file: 'tasks.html', title: 'Sessions', topic: 'Interact', auth: true },
     { path: '/scripts', file: 'scripts.html', title: 'Scripts', topic: 'Interact', auth: true },
+    { path: '/sound', file: 'sound.html', title: 'Sound Lab', topic: 'Interact', auth: true },
+    { path: '/inventory', file: 'inventory.html', title: 'Inventory Lab', topic: 'Interact', auth: true },
     { path: '/automation', file: 'automation.html', title: 'Auto Coder', topic: 'Interact', auth: true },
     { path: '/routing', file: 'routing.html', title: 'Agent Routing', topic: 'Interact', auth: true },
     { path: '/nest', file: 'nest.html', title: 'Nest Explorer', topic: 'Inspect', auth: true },

@@ -325,3 +325,8 @@ Captured ideas not yet scoped for a sprint. One doc per idea in `docs/`.
 - **AI-61** — toolkit/data_mapper.py — EN/DE schema mapping
 - **AI-60** — Scaffold: repo layout + requirements + .env.example
 - **AI-51** — Mathviz appendage — ManimCE 3D math visualizer
+
+## Shipped 2026-W28 (auto-reconciled 2026-07-06)
+
+- **AI-49** — V3 — Vaultwarden mobile + restart proof
+- **AI-47** — V1 — appendages/vaultwarden.yaml (per Nest.md §8)

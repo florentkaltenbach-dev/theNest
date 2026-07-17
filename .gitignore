@@ -1,4 +1,5 @@
-config.env
+config.env*
+!config.env.example
 .deploy-key
 .deploy-key.pub
 .bootstrap-state
@@ -32,3 +33,9 @@ summary_bullets.txt
 generated_challenge_summary.json
 openclaw-workspace-state.json
 memory/*-plan.md
+operator_summary_*.txt
+test/test_case_mutation.js
+
+# Third-party checkouts. theNest is MIT; GLOSSOPETRAE is AGPL-3.0, so its tree
+# must not be vendored here. The upstream clone lives in data/glossopetrae.
+web/
