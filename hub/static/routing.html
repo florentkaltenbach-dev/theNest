@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nest - Agent Routing</title>
+<style>
+*{box-sizing:border-box}
+:root{
+  --bg:#f4f2ed;--ink:#171b1f;--muted:#657078;--line:#d9d4ca;--panel:#fffdfa;
+  --strong:#18232b;--green:#1f7a50;--red:#b33b2e;--amber:#a66412;--blue:#285f9f;
+}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,select{font:inherit}
+button{cursor:pointer}
+.page{max-width:1220px;margin:0 auto;padding:18px;display:grid;gap:16px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:start;border-bottom:1px solid var(--line);padding-bottom:16px}
+h1{margin:0;font-size:30px;line-height:1.05;letter-spacing:0}
+.sub{color:var(--muted);max-width:760px;margin-top:6px}
+.actions{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:8px 11px;font-weight:750;color:var(--ink)}
+.btn:hover{border-color:#9da7ad}
+.btn.primary{background:var(--strong);border-color:var(--strong);color:#fff}
+.btn.active{background:#dfe9e4;border-color:#7eb393;color:#123b27}
+.btn.danger{background:#fff2ef;border-color:#e2a197;color:#8a241b}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.metric,.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
+.metric .k,.label{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);font-weight:850}
+.metric .v{font-size:22px;font-weight:900;margin-top:3px}
+.ok{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--amber)}.blue{color:var(--blue)}
+.layout{display:grid;grid-template-columns:330px minmax(0,1fr);gap:14px;align-items:start}
+.stack{display:grid;gap:10px}
+.preset{width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:8px;padding:11px}
+.preset.active{border-color:#3d8b61;background:#eef6f1}
+.preset .name{font-weight:900}
+.preset .desc{color:var(--muted);font-size:12px;margin-top:3px}
+.knobs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{display:grid;gap:5px}
+.field input,.field select{width:100%;border:1px solid var(--line);border-radius:7px;background:#fff;padding:8px}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.switch input{width:20px;height:20px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 7px;border-bottom:1px solid #ebe6dc;vertical-align:top}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.tags{display:flex;flex-wrap:wrap;gap:5px}
+.tag{border:1px solid #dce4df;background:#f5faf7;border-radius:999px;padding:2px 7px;font-size:11px;font-weight:700;color:#294d3a}
+.rule{display:grid;grid-template-columns:190px minmax(0,1fr) 150px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #ebe6dc}
+.rule:last-child{border-bottom:0}
+.route{font-weight:850}
+.small{font-size:12px;color:var(--muted)}
+.notice{position:fixed;right:16px;bottom:16px;background:var(--strong);color:#fff;border-radius:8px;padding:10px 13px;box-shadow:0 18px 50px rgba(0,0,0,.24);opacity:0;transform:translateY(8px);transition:.18s;z-index:100}
+.notice.show{opacity:1;transform:translateY(0)}
+@media(max-width:920px){.layout,.top{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.actions{justify-content:flex-start}}
+@media(max-width:620px){.page{padding:12px}.grid,.knobs{grid-template-columns:1fr}.rule{grid-template-columns:1fr}h1{font-size:25px}}
+</style>
+<script src="/sidebar.js"></script>
+</head>
+<body>
+<main class="page">
+  <section class="top">
+    <div>
+      <h1>Agent Routing</h1>
+      <div class="sub">Directed autonomy for Hermes, free OpenRouter scouts, Codex closers, Claude help, and human gates. This first wave edits Nest's routing intent directly and keeps the reasoning visible.</div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="refreshBtn">Refresh</button>
+      <button class="btn primary" id="saveBtn">Save knobs</button>
+    </div>
+  </section>
+
+  <section class="grid" id="metrics"></section>
+
+  <section class="layout">
+    <aside class="stack">
+      <div class="panel">
+        <div class="label">Presets</div>
+        <div class="stack" id="presets" style="margin-top:10px"></div>
+      </div>
+      <div class="panel">
+        <div class="label">Autonomy</div>
+        <div class="stack" style="margin-top:10px">
+          <label class="switch"><span>Background agents enabled</span><input id="enabled" type="checkbox"></label>
+          <label class="field"><span class="small">Mode</span><select id="mode"><option>directed</option><option>full</option><option>quiet</option></select></label>
+          <label class="field"><span class="small">Precision style</span><select id="precision"><option>front-loaded</option><option>balanced</option><option>fast</option></select></label>
+          <label class="field"><span class="small">Verification</span><select id="verification"><option>narrow</option><option>none</option><option>standard</option></select></label>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="label">Budgets</div>
+        <div class="knobs" style="margin-top:10px">
+          <label class="field"><span class="small">Free reserve</span><input id="openrouterReserve" type="number" min="0" step="10"></label>
+          <label class="field"><span class="small">Max workers</span><input id="maxWorkers" type="number" min="1" max="12" step="1"></label>
+          <label class="field"><span class="small">Claude soft cap %</span><input id="claudeCap" type="number" min="0" max="100" step="5"></label>
+          <label class="field"><span class="small">Codex soft cap %</span><input id="codexCap" type="number" min="0" max="100" step="5"></label>
+        </div>
+      </div>
+    </aside>
+
+    <div class="stack">
+      <div class="panel">
+        <div class="label">Lane Board</div>
+        <div style="overflow:auto;margin-top:8px">
+          <table>
+            <thead><tr><th>Lane</th><th>Engine</th><th>Model</th><th>Cap</th><th>Best for</th><th>Write</th></tr></thead>
+            <tbody id="lanes"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="label">Routing Rules</div>
+        <div id="rules" style="margin-top:8px"></div>
+      </div>
+
+      <div class="panel">
+        <div class="label">Bench Signal</div>
+        <div class="small" id="benchMeta" style="margin-top:4px"></div>
+        <div style="overflow:auto;margin-top:8px">
+          <table>
+            <thead><tr><th>Model</th><th>OK</th><th>Fail</th><th>Score</th><th>Seconds</th></tr></thead>
+            <tbody id="bench"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="notice" id="notice"></div>
+
+<script>
+const TOKEN = localStorage.getItem('nest_token');
+let STATE = null;
+
+function headers(json) {
+  const h = json ? {'Content-Type':'application/json'} : {};
+  if (TOKEN) h.Authorization = 'Bearer ' + TOKEN;
+  return h;
+}
+async function api(path, opts = {}) {
+  const r = await fetch('/api' + path, {credentials:'same-origin', headers:headers(!!opts.body), ...opts});
+  if (r.status === 401) { location.href = '/login'; return null; }
+  return r;
+}
+function esc(s){return String(s ?? '').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function note(msg) {
+  const n = document.getElementById('notice');
+  n.textContent = msg;
+  n.classList.add('show');
+  setTimeout(()=>n.classList.remove('show'),2200);
+}
+function tokenSource(id) {
+  return (STATE.ledger || []).find(s => s.id === id) || {};
+}
+function pct(v) {
+  return typeof v === 'number' ? v + '%' : 'unknown';
+}
+function metric(label, value, cls, detail) {
+  return `<div class="metric"><div class="k">${esc(label)}</div><div class="v ${cls||''}">${esc(value)}</div><div class="small">${esc(detail||'')}</div></div>`;
+}
+
+async function load() {
+  const r = await api('/routing/state');
+  if (!r) return;
+  STATE = await r.json();
+  render();
+}
+
+function render() {
+  const cfg = STATE.config;
+  const openrouter = tokenSource('openrouter-hermes');
+  const claude = tokenSource('claude-pro');
+  const codex = tokenSource('codex-pro');
+  const rec = STATE.recommendations || {};
+  const active = cfg.presets.find(p => p.id === cfg.activePreset) || {};
+  document.getElementById('metrics').innerHTML = [
+    metric('Active preset', active.label || cfg.activePreset, 'blue', active.posture || ''),
+    metric('Hermes', STATE.services.hermesGateway + ' / ' + STATE.services.hermesDashboard, STATE.services.hermesGateway === 'active' ? 'ok' : 'warn', 'gateway / dashboard'),
+    metric('OpenRouter free', openrouter.remaining == null ? 'unknown' : openrouter.remaining + ' left', rec.canBurnFree ? 'ok' : 'warn', 'reserve ' + cfg.budgets.openrouterFreeDailyReserve),
+    metric('Premium caps', 'Claude ' + pct(claude.used) + ' / Codex ' + pct(codex.used), 'blue', rec.note || ''),
+  ].join('');
+
+  document.getElementById('presets').innerHTML = cfg.presets.map(p => `
+    <button class="preset ${p.id===cfg.activePreset?'active':''}" data-preset="${esc(p.id)}">
+      <div class="name">${esc(p.label)}</div>
+      <div class="desc">${esc(p.posture)} - ${esc((p.lanes||[]).join(', '))}</div>
+    </button>`).join('');
+  document.querySelectorAll('[data-preset]').forEach(btn => btn.onclick = () => setPreset(btn.dataset.preset));
+
+  document.getElementById('enabled').checked = !!cfg.autonomy.enabled;
+  document.getElementById('mode').value = cfg.autonomy.mode || 'directed';
+  document.getElementById('precision').value = cfg.autonomy.precision || 'front-loaded';
+  document.getElementById('verification').value = cfg.autonomy.verification || 'narrow';
+  document.getElementById('openrouterReserve').value = cfg.budgets.openrouterFreeDailyReserve ?? 120;
+  document.getElementById('maxWorkers').value = cfg.budgets.maxBackgroundWorkers ?? 4;
+  document.getElementById('claudeCap').value = cfg.budgets.claudeSoftCapPct ?? 75;
+  document.getElementById('codexCap').value = cfg.budgets.codexSoftCapPct ?? 80;
+
+  document.getElementById('lanes').innerHTML = cfg.lanes.map(l => `
+    <tr>
+      <td><b>${esc(l.label)}</b><div class="small mono">${esc(l.id)}</div></td>
+      <td>${esc(l.engine)}<div class="small">${esc(l.kind)}</div></td>
+      <td class="mono">${esc(l.model || '-')}</td>
+      <td>${esc(l.maxConcurrent)}</td>
+      <td><div class="tags">${(l.bestFor||[]).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div></td>
+      <td>${l.writable ? '<span class="warn">yes</span>' : '<span class="ok">no</span>'}</td>
+    </tr>`).join('');
+
+  document.getElementById('rules').innerHTML = cfg.routingRules.map(r => `
+    <div class="rule">
+      <div class="mono">${esc(r.match)}</div>
+      <div><span class="route">${esc(r.route)}</span><div class="small">${esc(r.reason)}</div></div>
+      <div class="small">${explainRoute(r.route)}</div>
+    </div>`).join('');
+
+  document.getElementById('benchMeta').textContent = [
+    STATE.bench.day || 'no run day',
+    STATE.bench.runId || 'no run id',
+    STATE.bench.benchmarkCalls == null ? '' : STATE.bench.benchmarkCalls + ' calls',
+    rec.stableFreeModels && rec.stableFreeModels.length ? 'stable: ' + rec.stableFreeModels.slice(0,3).join(', ') : '',
+  ].filter(Boolean).join(' - ');
+  document.getElementById('bench').innerHTML = (STATE.bench.models || []).slice(0,10).map(m => `
+    <tr>
+      <td class="mono">${esc(m.model)}</td>
+      <td>${esc(m.ok)} / ${esc(m.attempts)}</td>
+      <td class="${m.failurePct > 40 ? 'bad' : m.failurePct > 0 ? 'warn' : 'ok'}">${esc(m.failurePct)}%</td>
+      <td>${esc(m.avgScore)}</td>
+      <td>${esc(m.avgSeconds)}</td>
+    </tr>`).join('');
+}
+
+function explainRoute(route) {
+  const lane = (STATE.config.lanes || []).find(l => l.id === route);
+  if (!lane) return 'manual';
+  if (!lane.writable) return 'inspect only';
+  if (lane.engine === 'human') return 'requires you';
+  return 'can execute';
+}
+
+async function setPreset(id) {
+  const r = await api('/routing/preset/' + encodeURIComponent(id), {method:'POST', body:'{}'});
+  if (!r) return;
+  const d = await r.json();
+  if (!r.ok) return note(d.error || 'Preset failed');
+  STATE.config = d.config;
+  note('Preset set: ' + id);
+  render();
+}
+
+async function saveKnobs() {
+  const cfg = JSON.parse(JSON.stringify(STATE.config));
+  cfg.autonomy.enabled = document.getElementById('enabled').checked;
+  cfg.autonomy.mode = document.getElementById('mode').value;
+  cfg.autonomy.precision = document.getElementById('precision').value;
+  cfg.autonomy.verification = document.getElementById('verification').value;
+  cfg.budgets.openrouterFreeDailyReserve = Number(document.getElementById('openrouterReserve').value || 0);
+  cfg.budgets.maxBackgroundWorkers = Number(document.getElementById('maxWorkers').value || 1);
+  cfg.budgets.claudeSoftCapPct = Number(document.getElementById('claudeCap').value || 0);
+  cfg.budgets.codexSoftCapPct = Number(document.getElementById('codexCap').value || 0);
+  const r = await api('/routing/config', {method:'PUT', body:JSON.stringify(cfg)});
+  if (!r) return;
+  const d = await r.json();
+  if (!r.ok) return note(d.error || 'Save failed');
+  STATE.config = d.config;
+  note('Knobs saved');
+  render();
+}
+
+document.getElementById('refreshBtn').onclick = load;
+document.getElementById('saveBtn').onclick = saveKnobs;
+load();
+setInterval(load, 30000);
+</script>
+</body>
+</html>

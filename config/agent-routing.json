@@ -1,0 +1,228 @@
+{
+  "version": 1,
+  "activePreset": "mixed-autonomous",
+  "autonomy": {
+    "mode": "directed",
+    "enabled": true,
+    "precision": "front-loaded",
+    "verification": "narrow",
+    "humanGate": [
+      "external-action",
+      "secret-change",
+      "billing-change"
+    ]
+  },
+  "budgets": {
+    "openrouterFreeDailyReserve": 120,
+    "claudeSoftCapPct": 75,
+    "codexSoftCapPct": 80,
+    "maxBackgroundWorkers": 4
+  },
+  "presets": [
+    {
+      "id": "all-free",
+      "label": "All Free",
+      "posture": "cheap scouting only",
+      "autonomy": "background",
+      "lanes": [
+        "scout-free",
+        "review-free"
+      ],
+      "rules": [
+        "No repo writes",
+        "No secrets/auth work",
+        "Summaries, triage, spec drafts, first-pass review"
+      ]
+    },
+    {
+      "id": "all-codex",
+      "label": "All Codex",
+      "posture": "implementation-first",
+      "autonomy": "directed",
+      "lanes": [
+        "codex-coder"
+      ],
+      "rules": [
+        "Codex handles repo edits by default",
+        "Free scouts disabled except explicit compare tasks"
+      ]
+    },
+    {
+      "id": "all-claude",
+      "label": "All Claude",
+      "posture": "deep reasoning",
+      "autonomy": "directed",
+      "lanes": [
+        "claude-architect",
+        "claude-coder"
+      ],
+      "rules": [
+        "Claude can plan, review, and implement",
+        "Use when architecture is more important than quota preservation"
+      ]
+    },
+    {
+      "id": "mixed-autonomous",
+      "label": "Mixed Autonomous",
+      "posture": "maximum useful background work",
+      "autonomy": "full",
+      "lanes": [
+        "scout-free",
+        "review-free",
+        "codex-coder",
+        "claude-architect",
+        "human-review"
+      ],
+      "rules": [
+        "Free scouts inspect, summarize, triage, and draft",
+        "Codex closes implementation by default",
+        "Claude helps with architecture, review, and overflow",
+        "Human lane catches external actions and trust-boundary changes"
+      ]
+    },
+    {
+      "id": "night-burn",
+      "label": "Night Burn",
+      "posture": "spend idle free capacity",
+      "autonomy": "background",
+      "lanes": [
+        "scout-free",
+        "review-free"
+      ],
+      "rules": [
+        "Use only spare OpenRouter free capacity",
+        "Generate summaries, test ideas, docs drafts, and backlog triage"
+      ]
+    }
+  ],
+  "lanes": [
+    {
+      "id": "scout-free",
+      "label": "Free Scout",
+      "kind": "hermes-profile",
+      "engine": "hermes",
+      "provider": "openrouter",
+      "model": "cohere/north-mini-code:free",
+      "maxConcurrent": 2,
+      "writable": false,
+      "bestFor": [
+        "triage",
+        "summaries",
+        "spec drafts",
+        "log digestion"
+      ],
+      "guardrails": [
+        "no file edits",
+        "no secrets",
+        "cite uncertainty"
+      ]
+    },
+    {
+      "id": "review-free",
+      "label": "Free Reviewer",
+      "kind": "hermes-profile",
+      "engine": "hermes",
+      "provider": "openrouter",
+      "model": "poolside/laguna-m.1:free",
+      "maxConcurrent": 1,
+      "writable": false,
+      "bestFor": [
+        "first-pass review",
+        "bug spotting",
+        "alternate plan"
+      ],
+      "guardrails": [
+        "review only",
+        "escalate risky calls"
+      ]
+    },
+    {
+      "id": "codex-coder",
+      "label": "Codex Coder",
+      "kind": "external-lane",
+      "engine": "codex-cli",
+      "provider": "openai",
+      "model": "gpt-5.5",
+      "maxConcurrent": 1,
+      "writable": true,
+      "bestFor": [
+        "repo edits",
+        "tests",
+        "commits",
+        "Nest workflow"
+      ],
+      "guardrails": [
+        "scoped diffs",
+        "narrow checks",
+        "no public/external action"
+      ]
+    },
+    {
+      "id": "claude-architect",
+      "label": "Claude Architect",
+      "kind": "external-lane",
+      "engine": "claude-code",
+      "provider": "anthropic",
+      "model": "sonnet",
+      "maxConcurrent": 1,
+      "writable": true,
+      "bestFor": [
+        "architecture",
+        "large refactor planning",
+        "second opinion",
+        "overflow implementation"
+      ],
+      "guardrails": [
+        "prefer review/planning",
+        "implement when clearly better fit"
+      ]
+    },
+    {
+      "id": "human-review",
+      "label": "Human Review",
+      "kind": "manual",
+      "engine": "human",
+      "provider": null,
+      "model": null,
+      "maxConcurrent": 99,
+      "writable": true,
+      "bestFor": [
+        "external actions",
+        "billing",
+        "secrets",
+        "final judgment"
+      ],
+      "guardrails": [
+        "explicit attention required"
+      ]
+    }
+  ],
+  "routingRules": [
+    {
+      "match": "secrets/auth/billing/public posting",
+      "route": "human-review",
+      "reason": "trust boundary"
+    },
+    {
+      "match": "small docs/spec/triage",
+      "route": "scout-free",
+      "reason": "cheap reversible work"
+    },
+    {
+      "match": "code implementation",
+      "route": "codex-coder",
+      "reason": "default closer for repo changes"
+    },
+    {
+      "match": "architecture/refactor ambiguity",
+      "route": "claude-architect",
+      "reason": "deeper design pass"
+    },
+    {
+      "match": "first-pass review",
+      "route": "review-free",
+      "reason": "free model is enough to catch obvious issues"
+    }
+  ],
+  "updatedAt": "2026-07-12T21:54:14.626Z"
+}

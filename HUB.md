@@ -36,6 +36,7 @@ The `Topic` column groups pages for the unifying address sidebar. Pages with top
 | `/tasks` | `tasks.html` | Sessions | Interact | yes |
 | `/scripts` | `scripts.html` | Scripts | Interact | yes |
 | `/automation` | `automation.html` | Auto Coder | Interact | yes |
+| `/routing` | `routing.html` | Agent Routing | Interact | yes |
 | `/energyhack` | `energyhack.html` | Energy Hack | Interact | yes |
 | `/council` | `council.html` | Council | Interact | yes |
 | `/nest` | `nest.html` | Nest Explorer | Inspect | yes |
