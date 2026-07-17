@@ -43,11 +43,41 @@ requested_sample_size = args.get("sampleSize")
 timeout_s = int(args.get("timeoutSeconds") or 210)
 pause_s = float(args.get("pauseSeconds") or 4)
 include_experimental = bool(args.get("includeExperimental", True))
-budget_fraction = float(args.get("budgetFraction") or 0.66)
+budget_fraction = float(args.get("budgetFraction") or 0.25)
 force_base = bool(args.get("forceBase", False))
-generated_challenge_count = int(args.get("generatedChallengeCount") or 8)
+generated_challenge_count = int(args.get("generatedChallengeCount") or 6)
+target_sample_size = int(args.get("targetSampleSize") or 8)
+exploration_count = int(args.get("explorationCount") or 1)
 today = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
 run_id = args.get("runId") or dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+DEFAULT_TARGET_MODELS = [
+    "openrouter/free",
+    "cohere/north-mini-code:free",
+    "poolside/laguna-m.1:free",
+    "poolside/laguna-xs-2.1:free",
+    "tencent/hy3:free",
+    "nvidia/nemotron-nano-9b-v2:free",
+    "nvidia/nemotron-3-super-120b-a12b:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+]
+DEFAULT_EXCLUDED_MODELS = {
+    "qwen/qwen3-coder:free",
+    "qwen/qwen3-next-80b-a3b-instruct:free",
+    "meta-llama/llama-3.3-70b-instruct:free",
+    "google/gemma-4-26b-a4b-it:free",
+}
+
+def arg_list(name, default):
+    value = args.get(name)
+    if value is None:
+        return list(default)
+    if isinstance(value, str):
+        return [item.strip() for item in value.split(",") if item.strip()]
+    return [str(item) for item in value]
+
+target_models = arg_list("targetModels", DEFAULT_TARGET_MODELS)
+excluded_models = set(arg_list("excludeModels", DEFAULT_EXCLUDED_MODELS))
 
 BASE_CHALLENGES = [
     {
@@ -284,37 +314,61 @@ def auto_sample_size(eligible_count, daily_cap, used_today):
     remaining = max(0, daily_cap - used_today)
     allowed_calls = int(remaining * max(0, min(1, budget_fraction)))
     by_challenges = max(1, allowed_calls // MAX_CHALLENGES_PER_MODEL)
-    return max(1, min(eligible_count + 1, by_challenges))
+    return max(1, min(target_sample_size, eligible_count + 1, by_challenges))
 
 def select_models(models, max_models):
     eligible = [m for m in models if model_ok(m)]
     by_id = {m["id"]: m for m in eligible}
-    anchors = [
-        "openrouter/free",
-        "openai/gpt-oss-120b:free",
-        "qwen/qwen3-coder:free",
-        "meta-llama/llama-3.3-70b-instruct:free",
-    ]
-    selected = [m for m in anchors if m == "openrouter/free" or m in by_id]
+    selected = []
+    for model in target_models:
+        if len(selected) >= max_models:
+            break
+        if model == "openrouter/free" or model in by_id:
+            selected.append(model)
     rng = random.Random(today)
-    if include_experimental and len(selected) < max_models:
-        wild = [m["id"] for m in eligible if model_experimental(m) and m["id"] not in selected]
+    if include_experimental and len(selected) < max_models and exploration_count > 0:
+        wild = [
+            m["id"] for m in eligible
+            if model_experimental(m)
+            and m["id"] not in selected
+            and m["id"] not in excluded_models
+        ]
         rng.shuffle(wild)
-        selected.extend(wild[:1])
-    pool = [m["id"] for m in eligible if m["id"] not in selected]
+        selected.extend(wild[:min(exploration_count, max_models - len(selected))])
+    pool = [
+        m["id"] for m in eligible
+        if m["id"] not in selected and m["id"] not in excluded_models
+    ]
     rng.shuffle(pool)
     selected.extend(pool[:max(0, max_models - len(selected))])
     return selected[:max_models], eligible
 
-def run_hermes(model, prompt):
+def transport_failure(stdout, stderr):
+    text = f"{stdout}\n{stderr}".lower()
+    markers = [
+        "api call failed",
+        "http 429",
+        "provider returned error",
+        "rate limit",
+        "timed out",
+        "timeout",
+    ]
+    return any(marker in text for marker in markers)
+
+def run_hermes(model, challenge_id, prompt):
+    safe_model = re.sub(r"[^a-zA-Z0-9_.-]+", "_", model).strip("_")[:80]
+    safe_challenge = re.sub(r"[^a-zA-Z0-9_.-]+", "_", challenge_id).strip("_")[:80]
+    usage_path = data_dir / f"usage-{run_id}-{safe_model}-{safe_challenge}-{int(time.time() * 1000)}.json"
     cmd = [
         hermes_py, "-m", "hermes_cli.main",
         "--provider", "openrouter",
         "--model", model,
+        "--usage-file", str(usage_path),
         "--ignore-rules",
         "-z", prompt,
     ]
     started = time.time()
+    usage = None
     try:
         cp = subprocess.run(
             cmd,
@@ -327,15 +381,29 @@ def run_hermes(model, prompt):
         status = cp.returncode
         stdout = cp.stdout.strip()
         stderr = cp.stderr.strip()
+        if status == 0 and transport_failure(stdout, stderr):
+            status = 75
     except subprocess.TimeoutExpired as exc:
         status = 124
         stdout = (exc.stdout or "").strip() if isinstance(exc.stdout, str) else ""
         stderr = "timeout"
+    try:
+        if usage_path.exists():
+            with usage_path.open(encoding="utf-8", errors="ignore") as fh:
+                usage = json.load(fh)
+    except Exception as exc:
+        usage = {"error": f"usage file read failed: {exc}"}
+    finally:
+        try:
+            usage_path.unlink()
+        except OSError:
+            pass
     return {
         "status": status,
         "seconds": round(time.time() - started, 1),
         "stdout": stdout[:2200],
         "stderr": stderr[:1200],
+        "usage": usage,
     }
 
 def extract_json(text):
@@ -515,7 +583,7 @@ for mi, model in enumerate(selected):
     is_new_model = model not in known_models
     model_challenges = (BASE_CHALLENGES if (force_base or is_new_model) else []) + daily_challenges
     for ci, challenge in enumerate(model_challenges):
-        result = run_hermes(model, challenge["prompt"])
+        result = run_hermes(model, challenge["id"], challenge["prompt"])
         sc, reason = score(challenge, result["stdout"], result["status"])
         cases.append({
             "model": model,
@@ -531,6 +599,7 @@ for mi, model in enumerate(selected):
             "scoreReason": reason,
             "output": result["stdout"],
             "stderr": result["stderr"],
+            "usage": result["usage"],
         })
         if mi != len(selected) - 1 or ci != len(model_challenges) - 1:
             time.sleep(pause_s)
@@ -565,6 +634,10 @@ payload = {
     "modelPool": {
         "eligibleFreeToolModels": len(eligible),
         "fetchError": fetch_error,
+        "selectionMode": "targeted",
+        "targetSampleSize": target_sample_size,
+        "explorationCount": exploration_count,
+        "excludedModels": sorted(excluded_models),
     },
     "baseChallenges": [c["id"] for c in BASE_CHALLENGES],
     "dailyChallengeCount": len(daily_challenges),

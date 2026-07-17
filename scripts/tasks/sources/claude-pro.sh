@@ -12,11 +12,26 @@ set -Eeuo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LATEST_FILE="${NEST_CLAUDE_LATEST:-/opt/nest/data/token-claude-latest.json}"
 PROJECTS_DIR="${CLAUDE_CODE_PROJECTS_DIR:-/home/claude/.claude/projects}"
+CREDENTIALS_FILE="${CLAUDE_CODE_CREDENTIALS:-/home/claude/.claude/.credentials.json}"
 RESET_DAY="${NEST_CAP_CLAUDE_PRO_RESET_DAY:-1}"
 STALE_AFTER_S="${NEST_CLAUDE_STALE_AFTER_S:-1500}"   # 25min; sampler runs every 15min
 
 NOW_ISO=$(date -u -Iseconds)
 NOW_S=$(date +%s)
+NOW_MS=$(date +%s%3N)
+AUTH_WARNING="Claude rate-limit snapshot is invalid or missing Anthropic unified headers; Claude OAuth may need re-login"
+
+if [ -f "$CREDENTIALS_FILE" ]; then
+  EXPIRES_AT_MS=$(jq -r '.claudeAiOauth.expiresAt // empty' "$CREDENTIALS_FILE" 2>/dev/null || true)
+  REFRESH_LEN=$(jq -r '(.claudeAiOauth.refreshToken // "") | length' "$CREDENTIALS_FILE" 2>/dev/null || echo 0)
+  if [[ "$EXPIRES_AT_MS" =~ ^[0-9]+$ ]] && [ "$EXPIRES_AT_MS" -le "$NOW_MS" ]; then
+    EXPIRES_ISO=$(date -u -d "@$((EXPIRES_AT_MS/1000))" -Iseconds 2>/dev/null || echo "unknown")
+    AUTH_WARNING="Claude OAuth access token expired at $EXPIRES_ISO; run claude auth login or claude setup-token"
+    if [ "${REFRESH_LEN:-0}" -eq 0 ]; then
+      AUTH_WARNING="$AUTH_WARNING; refresh token is missing"
+    fi
+  fi
+fi
 
 # Monthly token volume (secondary metric) from local Claude Code session logs.
 period_start_ms=$(date -u -d "$(date -u +%Y-%m-)$RESET_DAY 00:00:00" +%s%3N 2>/dev/null || echo 0)
@@ -52,6 +67,46 @@ if [ ! -f "$LATEST_FILE" ]; then
       capSource: "anthropic-unified-headers"
     },
     warnings: ["no Claude rate-limit snapshot yet; hub tokens.js sampler has not written token-claude-latest.json"]
+  }'
+  exit 0
+fi
+
+VALID_SNAPSHOT=$(jq -r '
+  [
+    .status,
+    .session.status,
+    .weekly.status
+  ] as $statuses
+  | (
+      (.session.utilization_pct | type == "number")
+      and (.session.remaining_seconds | type == "number")
+      and (.weekly.utilization_pct | type == "number")
+      and (.weekly.remaining_seconds | type == "number")
+      and ((($statuses | map(select(. != null and . != "unknown")) | length) > 0)
+        or (.session.remaining_seconds > 0)
+        or (.weekly.remaining_seconds > 0))
+    )
+' "$LATEST_FILE" 2>/dev/null || echo false)
+
+if [ "$VALID_SNAPSHOT" != "true" ]; then
+  jq -n --arg now "$NOW_ISO" --arg ps "$period_start_iso" --arg pe "$period_end_iso" \
+        --arg authWarning "$AUTH_WARNING" \
+        --argjson monthlyTokens "$MONTHLY_TOKENS" --argjson usage "$CLAUDE_USAGE_JSON" '{
+    id: "claude-pro", kind: "oauth-sub", label: "Claude Max 5x (Claude Code)", engine: "claude-code",
+    period: { start: $ps, end: $pe, resetCadence: "rolling-5h" },
+    cap: { unit: "pct_5h", amount: 100 },
+    used: { amount: null, asOf: $now },
+    remaining: { amount: null, percent: null, unknown: true },
+    metrics: {
+      monthlyTokens: $monthlyTokens,
+      usageTokensComplete: true,
+      byModel: ($usage.byModel // []),
+      factors: ($usage.factors // {}),
+      periodCostUsdEquivalent: ($usage.totalCostUsdEquivalent // null),
+      monthlyPeriod: { start: $ps, end: $pe },
+      capSource: "anthropic-unified-headers"
+    },
+    warnings: [$authWarning]
   }'
   exit 0
 fi

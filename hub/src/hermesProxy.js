@@ -84,8 +84,8 @@ function rewriteHtml(body) {
 })();
 </script>`;
   return body
-    .replaceAll('href="/', 'href="/hermes/')
-    .replaceAll('src="/', 'src="/hermes/')
+    .replace(/\bhref="\/(?!hermes\/)/g, 'href="/hermes/')
+    .replace(/\bsrc="\/(?!hermes\/)/g, 'src="/hermes/')
     .replace('</head>', `${shim}</head>`);
 }
 

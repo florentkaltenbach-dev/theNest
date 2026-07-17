@@ -47,7 +47,14 @@ function saveState() {
 
 async function getAccessToken() {
   const creds = JSON.parse(await readFile("/home/claude/.claude/.credentials.json", "utf-8"));
-  return creds.claudeAiOauth.accessToken;
+  const oauth = creds.claudeAiOauth || {};
+  if (!oauth.accessToken) {
+    throw new Error("Claude OAuth access token is missing");
+  }
+  if (typeof oauth.expiresAt === "number" && oauth.expiresAt <= Date.now()) {
+    throw new Error(`Claude OAuth access token expired at ${new Date(oauth.expiresAt).toISOString()}`);
+  }
+  return oauth.accessToken;
 }
 
 function decodeJwtPayload(token) {
@@ -78,10 +85,26 @@ export async function sampleLimits() {
   });
 
   const h = (name) => apiRes.headers.get(name);
-  const sessionUtil = parseFloat(h("anthropic-ratelimit-unified-5h-utilization") || "0");
-  const sessionReset = parseInt(h("anthropic-ratelimit-unified-5h-reset") || "0", 10);
-  const weeklyUtil = parseFloat(h("anthropic-ratelimit-unified-7d-utilization") || "0");
-  const weeklyReset = parseInt(h("anthropic-ratelimit-unified-7d-reset") || "0", 10);
+  if (!apiRes.ok) {
+    throw new Error(`Claude rate-limit sample failed: HTTP ${apiRes.status}`);
+  }
+
+  const sessionUtilHeader = h("anthropic-ratelimit-unified-5h-utilization");
+  const sessionResetHeader = h("anthropic-ratelimit-unified-5h-reset");
+  const weeklyUtilHeader = h("anthropic-ratelimit-unified-7d-utilization");
+  const weeklyResetHeader = h("anthropic-ratelimit-unified-7d-reset");
+  if (!sessionUtilHeader || !sessionResetHeader || !weeklyUtilHeader || !weeklyResetHeader) {
+    throw new Error("Claude rate-limit sample missing unified rate-limit headers");
+  }
+
+  const sessionUtil = parseFloat(sessionUtilHeader);
+  const sessionReset = parseInt(sessionResetHeader, 10);
+  const weeklyUtil = parseFloat(weeklyUtilHeader);
+  const weeklyReset = parseInt(weeklyResetHeader, 10);
+  if (![sessionUtil, sessionReset, weeklyUtil, weeklyReset].every(Number.isFinite)) {
+    throw new Error("Claude rate-limit sample had invalid unified rate-limit headers");
+  }
+
   const nowSec = Math.floor(now / 1000);
   const sessionPct = Math.round(sessionUtil * 100);
 

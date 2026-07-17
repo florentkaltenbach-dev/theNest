@@ -541,7 +541,8 @@ function renderCharts(d) {
     const now = series.length ? series[series.length - 1].v : null;
     const nowCls = now == null ? "" : fracClass(now / 100);
     const reset = fmtCountdown(s.nextResetAt, s.resetCadence);
-    const sub = [s.resetCadence, reset ? `resets in ${reset}` : null].filter(Boolean).join(" · ");
+    const sub = [s.unavailable ? "current capacity unknown" : s.resetCadence, reset ? `resets in ${reset}` : null].filter(Boolean).join(" · ");
+    const warning = s.unavailable && s.warning ? `<div class="warn">${esc(s.warning)}</div>` : "";
     const dom = chartDomain(d.hours);
     const tMin = windowStart(dom.tMax, dom.hours);
     const bars = usageBuckets(d.samples, s.id, s.usageUnit, tMin, dom.tMax);
@@ -550,9 +551,9 @@ function renderCharts(d) {
       : "";
     const legend = `<div class="legend"><span><i style="background:${color}"></i>session remaining</span>${hasWeekly ? `<span><i style="background:#6b7280"></i>weekly remaining</span>` : ""}${barLegend}</div>`;
     return `<div class="chart-card" data-id="${esc(s.id)}" data-color="${color}" data-weekly="${hasWeekly}">
-      <div class="chart-head"><span class="title">${esc(s.label)}</span><span class="now ${nowCls}">${now == null ? "–" : now + "%"}</span></div>
+      <div class="chart-head"><span class="title">${esc(s.label)}</span><span class="now ${nowCls}">${s.unavailable ? "unknown" : (now == null ? "–" : now + "%")}</span></div>
       <div class="sub">${esc(sub || "remaining capacity")}</div>
-      <canvas></canvas>${legend}
+      <canvas></canvas>${legend}${warning}
     </div>`;
   }).join("");
   return `<div class="charts">${html}</div>`;

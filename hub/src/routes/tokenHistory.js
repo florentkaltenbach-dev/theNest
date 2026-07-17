@@ -124,6 +124,16 @@ async function readHistory(hours) {
   return out;
 }
 
+function appendLiveSample(samples, ledger, hours) {
+  const live = sampleFromLedger(ledger);
+  if (Object.keys(live.r).length === 0) return samples;
+  const cutoff = Math.floor(Date.now() / 1000) - hours * 3600;
+  if (live.t < cutoff) return samples;
+  const last = samples[samples.length - 1];
+  if (last && live.t <= last.t) return samples;
+  return [...samples, live];
+}
+
 /**
  * Best next-reset time (ISO) for the source's primary rolling window. Prefer the live
  * rolling-window reset when present: for Codex, `period.end` is a monthly billing boundary,
@@ -142,20 +152,26 @@ function nextResetIso(s) {
 /**
  * Pull current source metadata (label, reset cadence, next-reset time) from the latest
  * ledger so the chart can label series and mark when capacity refills.
- * @returns {Promise<Array<{id:string,label:string,resetCadence:string,nextResetAt:?string}>>}
+ * @returns {Promise<Array<{id:string,label:string,resetCadence:string,nextResetAt:?string,unavailable:boolean,warning:?string}>>}
  */
+function sourceMetaFromLedger(ledger) {
+  return (ledger.sources || [])
+    .filter((s) => s?.id && s.remaining != null && s.cap?.amount != null)
+    .map((s) => ({
+      id: s.id,
+      label: s.label || s.id,
+      resetCadence: s.period?.resetCadence || null,
+      nextResetAt: nextResetIso(s),
+      usageUnit: usageSignal(s).unit,
+      unavailable: s.remaining.unknown === true || typeof s.remaining.percent !== "number",
+      warning: (s.warnings || [])[0] || null,
+    }));
+}
+
 async function sourceMeta() {
   try {
     const { payload } = await peekTokenLedger();
-    return (payload.sources || [])
-      .filter((s) => s?.id && s.remaining != null && s.remaining.unknown !== true && typeof s.remaining.percent === "number")
-      .map((s) => ({
-        id: s.id,
-        label: s.label || s.id,
-        resetCadence: s.period?.resetCadence || null,
-        nextResetAt: nextResetIso(s),
-        usageUnit: usageSignal(s).unit,
-      }));
+    return sourceMetaFromLedger(payload);
   } catch {
     return [];
   }
@@ -189,12 +205,14 @@ export function tokenHistoryRoutes(router) {
       let hours = parseInt(req.query?.hours, 10);
       if (!Number.isFinite(hours)) hours = DEFAULT_HOURS;
       hours = Math.max(1, Math.min(MAX_HOURS, hours));
-      const [samples, sources] = await Promise.all([readHistory(hours), sourceMeta()]);
+      const [historySamples, ledgerResult] = await Promise.all([readHistory(hours), peekTokenLedger()]);
+      const samples = appendLiveSample(historySamples, ledgerResult.payload, hours);
+      const sources = sourceMetaFromLedger(ledgerResult.payload);
       sendJson(res, {
         generatedAt: new Date().toISOString(),
         hours,
         sampleIntervalSec: SAMPLE_INTERVAL_MS / 1000,
-        lastRecordedAt,
+        lastRecordedAt: samples.length ? new Date(samples[samples.length - 1].t * 1000).toISOString() : lastRecordedAt,
         sources,
         samples,
       });
