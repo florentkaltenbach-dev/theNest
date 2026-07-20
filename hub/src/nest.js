@@ -371,7 +371,6 @@ export function checkConventions(files, rootDir, pageList) {
     id: 'push-notifications',
     name: 'push-notifications',
     pass: pushHealthy,
-    status: pushHealthy ? 'ok' : 'warn',
     detail: pushHealthy
       ? 'Push modules present; no VAPID private key or subscription auth secret exposed'
       : `present=${present} serviceWorker=${swPresent} routeSafe=${routeSafe} noHardcodedKey=${noHardcodedKey}`,

@@ -54,7 +54,7 @@ test('conventions self-audit reports push-notifications healthy', async () => {
   const state = await scanNest(root, { pages: [] });
   const check = state.conventions.checks.find((c) => c.name === 'push-notifications');
   assert.ok(check, 'push-notifications check should exist');
-  assert.equal(check.status, 'ok');
+  assert.equal(check.status, 'pass');
 });
 
 test('the VAPID private key is never returned by the HTTP route layer', () => {
